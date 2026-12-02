@@ -22,3 +22,6 @@ Out of scope for the current plan; collected here instead of being built (plan.m
 - **Restore of soft-deleted units** – no undelete endpoint yet; rows are kept, so it is
   possible later.
 - **Nested departments** – `parent_department_id` exists in the schema but is unused in MVP.
+- **MFA and SSO** – deferred by the owner (plan.md §15 q7). Module 0 uses e-mail +
+  password; keep credential checks behind one service so TOTP MFA (admins first) and
+  Microsoft Entra ID / Google sign-in can be added without touching guards.

@@ -448,16 +448,27 @@ Each phase ends with: a working `docker compose up`, green tests, a commit (Conv
 Adopt the stated defaults until the project owner decides otherwise (record them in the "Decision log"), but **flag them after Phase 1**:
 
 1. **HUB** – is it a grouping of Facilities (assumed), or an independent parent/parallel unit with its own Departments?
+   - **Decided 2026-12-02:** a grouping of Facilities of one organization (as built in Phase 1).
 2. **Multiple organizations** – does the portal serve several independent Organizations (the model allows it; the UI defaults to one)?
+   - **Decided 2026-12-02:** one organization in the UI; the model stays multi-org ready.
 3. **Admin permissions scope** – can an Admin create Facilities/HUBs and grant the Admin role (default: no)?
+   - **Decided 2026-12-02:** no. Only SUPER_ADMIN creates Facilities/HUBs and grants the ADMIN role.
 4. **User membership** – must a user belong to at least one Department (default: no, optional)?
+   - **Decided 2026-12-02:** optional.
 5. **Super Admin access to subsystem data** – does it come from grants only (default: yes) or is it automatically full?
+   - **Decided 2026-12-02:** grants only (no automatic access).
 6. **Account creation** – invitations/manual by admins only (default), or also self-registration? Is an e-mail domain restriction required?
+   - **Decided 2026-12-02:** invitations/manual creation by admins only; no self-registration, no domain restriction.
 7. **MFA / SSO (Microsoft Entra ID, Google)** – when and for whom?
+   - **Decided 2026-12-02:** not in Module 0; auth code keeps a seam for TOTP MFA and Entra ID/Google SSO (docs/ideas.md).
 8. **Domain, portal name, branding** – working name, domain and colors.
+   - **Open** (needed by Phase 7): working name "Portal", placeholder domain and default shadcn theme until decided.
 9. **Data retention** – how long to keep audit logs and sessions; GDPR requirements (user data export/erasure).
+   - **Open** (needed by Phase 7): audit logs kept indefinitely and sessions per section 8 until decided; no purge jobs yet.
 10. **VPS parameters** – RAM/CPU/disk (affects container limits and backup strategy).
+   - **Open** (needed by Phase 7): container limits and backups are sized when the VPS is known.
 11. **Languages** – besides `en` and `pl`, which languages are planned and who provides translations? Which locale is the default? Should unit names (Division/Facility/Department/HUB) be translatable?
+   - **Decided 2026-12-02:** `en` + `pl`; `en` is the default/fallback (an organization may default to `pl`); unit names stay single-language (translatable names in docs/ideas.md).
 
 ---
 
@@ -511,3 +522,4 @@ _(Claude Code fills this in as it goes: date – decision – rationale.)_
 - 2026-12-02 – **Readiness** `/api/health/ready` checks PostgreSQL and Redis with a 2 s timeout each, 503 `SERVICE_UNAVAILABLE` with per-dependency status otherwise; liveness stays dependency-free.
 - 2026-12-02 – **E2E tests use a separate `<db>_test` database** (created and migrated by Vitest global setup, truncated between tests, files run sequentially); the dev database is never touched.
 - 2026-12-02 – **Migrations in production** run as a one-off `migrate` service from the API image before the API starts.
+- 2026-12-02 – **Section 15 answered by the project owner** (Q1–Q7, Q11; all plan defaults confirmed): HUB = grouping of facilities; single organization in the UI on a multi-org model; ADMIN cannot create structure or grant ADMIN; department membership optional; SUPER_ADMIN reaches subsystem data only through grants; accounts by invitation only; MFA/SSO deferred with a seam in the auth code; `en` default + `pl`, unit names untranslated. Q8–Q10 (branding, retention, VPS) stay open until Phase 7.

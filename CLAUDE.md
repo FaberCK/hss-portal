@@ -10,6 +10,10 @@ plan.md, add to its Decision log, commit (Conventional Commits), report.
 - Phase 0 (repo foundation, Docker, i18n skeleton, CI) – done.
 - Phase 1 (Prisma schema, `org` module, integrity rules, audit, Swagger, e2e) – done.
 - Next: Phase 2 (users and login). Replace the temporary `PreAuthGuard` with JWT auth.
+- plan.md §15 answered (2026-12-02): HUB = facility group; one org in UI; ADMIN cannot create
+  structure or grant ADMIN; department membership optional; SUPER_ADMIN sees subsystem data
+  only via grants; invitation-only accounts; no MFA/SSO in Module 0; `en` default + `pl`.
+  Q8–Q10 (branding, retention, VPS) open until Phase 7.
 
 ## Commands (everything runs in containers; host needs Docker + make)
 
