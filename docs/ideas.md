@@ -14,3 +14,11 @@ Out of scope for the current plan; collected here instead of being built (plan.m
   more languages are planned (plan.md §15 q11).
 - **API usage scanning in `i18n:check`** – extend the key-usage scan to backend catalogs
   when e-mail templates arrive (Phase 2).
+- **Moving units between parents** – parent ids are immutable in Phase 1 because a move
+  silently changes Admin scopes. A dedicated "move facility to division" operation (with its
+  own audit action and scope re-check) could be added if needed.
+- **Partial unique indexes for codes** – codes of soft-deleted units stay reserved. A raw-SQL
+  partial index (`WHERE deleted_at IS NULL`) would allow reuse if the business asks for it.
+- **Restore of soft-deleted units** – no undelete endpoint yet; rows are kept, so it is
+  possible later.
+- **Nested departments** – `parent_department_id` exists in the schema but is unused in MVP.

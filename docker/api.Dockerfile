@@ -25,9 +25,11 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
   pnpm install --offline --frozen-lockfile --filter "@portal/api..."
 RUN pnpm --filter "@portal/api..." run build
 # `deploy` copies the api with only its production dependencies (workspace packages
-# included as real files) into a self-contained directory.
+# included as real files) into a self-contained directory. Lifecycle scripts are
+# skipped: `postinstall` would re-run `prisma generate` outside the workspace, but the
+# client was already generated above and compiled into dist/.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-  pnpm --filter @portal/api deploy --prod --legacy /out
+  pnpm --filter @portal/api deploy --prod --legacy --ignore-scripts /out
 
 # --- runner: minimal, non-root ---
 FROM ${NODE_IMAGE} AS runner
@@ -36,6 +38,10 @@ WORKDIR /app
 COPY --from=build --chown=node:node /out/package.json ./package.json
 COPY --from=build --chown=node:node /out/node_modules ./node_modules
 COPY --from=build --chown=node:node /out/dist ./dist
+# Schema, migrations and Prisma config for the `migrate` one-off service
+# (`prisma migrate deploy`); the app itself only needs the generated client in dist/.
+COPY --from=build --chown=node:node /out/prisma ./prisma
+COPY --from=build --chown=node:node /out/prisma.config.ts ./prisma.config.ts
 USER node
 EXPOSE 3001
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \

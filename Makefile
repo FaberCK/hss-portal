@@ -81,12 +81,20 @@ check: .env ## Everything CI runs: lint, format, typecheck, i18n, unit + e2e tes
 # --- Database ----------------------------------------------------------------------
 
 .PHONY: migrate
-migrate: ## Apply database migrations (available from Phase 1)
-	@echo "No migrations yet: Prisma arrives in Phase 1." && exit 1
+migrate: ## Apply pending database migrations (stack must be up)
+	$(RUN) pnpm --filter @portal/api db:migrate
+
+.PHONY: migrate-dev
+migrate-dev: ## Create a migration from schema changes: make migrate-dev NAME=add_x
+	$(RUN) pnpm --filter @portal/api exec prisma migrate dev --name $(NAME)
 
 .PHONY: seed
-seed: ## Seed demo data (available from Phase 1)
-	@echo "No seed yet: Prisma arrives in Phase 1." && exit 1
+seed: ## Seed the demo organizational structure (idempotent, dev only)
+	$(RUN) pnpm --filter @portal/api db:seed
+
+.PHONY: db-reset
+db-reset: ## Drop the dev database, re-apply migrations and seed
+	$(RUN) sh -c "pnpm --filter @portal/api db:reset && pnpm --filter @portal/api db:seed"
 
 .PHONY: psql
 psql: ## Open psql in the database container

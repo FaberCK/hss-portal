@@ -1,0 +1,194 @@
+// Portal database schema (plan.md section 6).
+//
+// Conventions:
+//  - ids are UUID v7 (time-ordered: good index locality, sortable by creation);
+//  - tables/columns are snake_case in the database (@@map/@map), camelCase in code;
+//  - timestamps are timestamptz, always stored in UTC;
+//  - organizational units are soft-deleted (`deleted_at`), never hard-deleted;
+//  - unit codes stay unique including soft-deleted rows, so a code always identifies one
+//    unit in audit logs and integrations (see the decision log in plan.md).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Lifecycle state of an organizational unit. `INACTIVE` units are kept and shown to
+/// administrators but are not offered for new assignments. Deletion is separate
+/// (soft-delete via `deleted_at`).
+enum UnitStatus {
+  ACTIVE
+  INACTIVE
+
+  @@map("unit_status")
+}
+
+/// Top of the structure. The model supports several independent organizations
+/// (multi-org); the UI starts with a single one (plan.md section 15, question 2).
+model Organization {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  name            String
+  /// Short stable identifier, unique across the portal (upper case).
+  code            String     @unique
+  status          UnitStatus @default(ACTIVE)
+  /// Default UI/e-mail locale for users of this organization without their own preference.
+  defaultLocale   String     @map("default_locale")
+  /// Default IANA time zone for users without their own preference.
+  defaultTimezone String     @map("default_timezone")
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Soft-delete marker; deleted rows are invisible to the API.
+  deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  divisions   Division[]
+  facilities  Facility[]
+  departments Department[]
+  hubs        Hub[]
+
+  @@map("organizations")
+}
+
+/// Second level of the tree: a division of an organization.
+model Division {
+  id             String     @id @default(uuid(7)) @db.Uuid
+  organizationId String     @map("organization_id") @db.Uuid
+  name           String
+  /// Unique within the organization.
+  code           String
+  status         UnitStatus @default(ACTIVE)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt      DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  facilities   Facility[]
+
+  @@unique([organizationId, code])
+  @@map("divisions")
+}
+
+/// Third level: a site (plant, warehouse, office) belonging to one division. Admin
+/// scopes are granted on facilities (directly or via HUBs).
+model Facility {
+  id             String     @id @default(uuid(7)) @db.Uuid
+  divisionId     String     @map("division_id") @db.Uuid
+  /// Denormalized from the division for cheap per-organization filtering and data
+  /// isolation; immutable because a facility cannot move between divisions.
+  organizationId String     @map("organization_id") @db.Uuid
+  name           String
+  /// Unique within the division.
+  code           String
+  /// Free-form postal address.
+  address        String?
+  status         UnitStatus @default(ACTIVE)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt      DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  division     Division      @relation(fields: [divisionId], references: [id], onDelete: Restrict)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  departments  Department[]
+  hubs         HubFacility[]
+
+  @@unique([divisionId, code])
+  @@index([organizationId])
+  @@map("facilities")
+}
+
+/// Fourth level: an organizational department inside a facility.
+model Department {
+  id                 String     @id @default(uuid(7)) @db.Uuid
+  facilityId         String     @map("facility_id") @db.Uuid
+  /// Denormalized from the facility (see Facility.organizationId).
+  organizationId     String     @map("organization_id") @db.Uuid
+  /// Reserved for nested departments; unused in the MVP and always null.
+  parentDepartmentId String?    @map("parent_department_id") @db.Uuid
+  name               String
+  /// Unique within the facility.
+  code               String
+  status             UnitStatus @default(ACTIVE)
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt          DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  facility         Facility     @relation(fields: [facilityId], references: [id], onDelete: Restrict)
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  parentDepartment Department?  @relation("DepartmentTree", fields: [parentDepartmentId], references: [id], onDelete: Restrict)
+  childDepartments Department[] @relation("DepartmentTree")
+
+  @@unique([facilityId, code])
+  @@index([organizationId])
+  @@index([parentDepartmentId])
+  @@map("departments")
+}
+
+/// Auxiliary, cross-cutting unit: a logical group of facilities (e.g. regional or
+/// operational), independent of the division tree. Facilities may come from different
+/// divisions of the same organization. An Admin assigned to a HUB manages all its
+/// facilities.
+model Hub {
+  id             String     @id @default(uuid(7)) @db.Uuid
+  organizationId String     @map("organization_id") @db.Uuid
+  name           String
+  /// Unique within the organization.
+  code           String
+  description    String?
+  status         UnitStatus @default(ACTIVE)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt      DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  facilities   HubFacility[]
+
+  @@unique([organizationId, code])
+  @@map("hubs")
+}
+
+/// Membership of a facility in a HUB (M:N). Rows are real-deleted when a facility leaves
+/// a HUB; the change itself is recorded in the audit log.
+model HubFacility {
+  hubId      String   @map("hub_id") @db.Uuid
+  facilityId String   @map("facility_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hub      Hub      @relation(fields: [hubId], references: [id], onDelete: Cascade)
+  facility Facility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+
+  @@id([hubId, facilityId])
+  @@index([facilityId])
+  @@map("hub_facilities")
+}
+
+/// Append-only record of every data change (plan.md section 6.2). Stores codes and
+/// snapshots, never localized text. The application never updates or deletes rows.
+model AuditLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  /// User who made the change; null for system actions (seed, jobs) and until
+  /// authentication exists (Phase 2 adds the foreign key to `users`).
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  /// Action code, e.g. `division.updated` (see AuditAction in @portal/shared).
+  action      String
+  /// Entity kind, e.g. `DIVISION`.
+  entityType  String   @map("entity_type")
+  entityId    String?  @map("entity_id") @db.Uuid
+  /// Snapshot before the change (null for creations).
+  before      Json?
+  /// Snapshot after the change (null for deletions of non-soft-deleted data).
+  after       Json?
+  /// Client IP as seen through the reverse proxy.
+  ip          String?
+  userAgent   String?  @map("user_agent")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([entityType, entityId])
+  @@index([actorUserId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

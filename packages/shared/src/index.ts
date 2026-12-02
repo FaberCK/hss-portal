@@ -5,5 +5,9 @@
  * free of runtime dependencies on Node-only or browser-only APIs.
  * @packageDocumentation
  */
+export * from './audit/audit-actions.js';
+export * from './common/pagination.js';
+export * from './errors/error-codes.js';
 export * from './i18n/locales.js';
 export * from './i18n/resolve-locale.js';
+export * from './org/org.schemas.js';

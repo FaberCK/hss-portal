@@ -6,3 +6,5 @@ pnpm-lock.yaml
 **/next-env.d.ts
 .husky/_
 plan.md
+**/src/generated
+**/prisma/migrations

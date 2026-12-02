@@ -13,6 +13,23 @@ services:
     environment:
       NODE_ENV: production
     restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # One-off: applies pending migrations before the API starts (plan.md section 12.3).
+  # Uses the API image, so migrations always match the code being deployed.
+  migrate:
+    image: ${IMAGE_REGISTRY:-ghcr.io/example}/hss-portal-api:${IMAGE_TAG:-latest}
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PRISMA_HIDE_UPDATE_MESSAGE: '1'
+    command: ['node', 'node_modules/prisma/build/index.js', 'migrate', 'deploy']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
 
   web:
     image: ${IMAGE_REGISTRY:-ghcr.io/example}/hss-portal-web:${IMAGE_TAG:-latest}

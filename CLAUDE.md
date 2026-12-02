@@ -8,7 +8,8 @@ plan.md, add to its Decision log, commit (Conventional Commits), report.
 ## Status
 
 - Phase 0 (repo foundation, Docker, i18n skeleton, CI) – done.
-- Next: Phase 1 (Prisma schema + `org` module). §15 open questions are flagged after Phase 1.
+- Phase 1 (Prisma schema, `org` module, integrity rules, audit, Swagger, e2e) – done.
+- Next: Phase 2 (users and login). Replace the temporary `PreAuthGuard` with JWT auth.
 
 ## Commands (everything runs in containers; host needs Docker + make)
 
@@ -21,21 +22,28 @@ plan.md, add to its Decision log, commit (Conventional Commits), report.
 | Shell with repo + node_modules              | `make sh` (then `pnpm add -F @portal/api <pkg>`, ...)                                                               |
 | Full CI suite                               | `make check`                                                                                                        |
 | Lint+format / typecheck / unit / e2e / i18n | `make lint` / `make typecheck` / `make test` / `make test-e2e` / `make i18n-check`                                  |
+| Migrations / new migration                  | `make migrate` / `make migrate-dev NAME=add_x` (stack must be up)                                                   |
+| Demo seed / reset dev DB (+ seed)           | `make seed` / `make db-reset`                                                                                       |
 | Production images + local smoke test        | `make prod-build`, `make prod-up` (`CADDY_HTTP_PORT=8081 CADDY_HTTPS_PORT=8443` to avoid clashes), `make prod-down` |
 
 No `make` (plain Windows)? Every target is a `docker compose -f docker-compose.yml -f
 docker-compose.dev.yml ...` one-liner – see the Makefile. Tooling one-offs use
 `... run --rm --no-deps tools <cmd>`.
 
-URLs in dev: portal http://localhost:8080, API health http://localhost:8080/api/health,
-Mailpit http://localhost:8025, Postgres `127.0.0.1:15432`.
+URLs in dev: portal http://localhost:8080, API health http://localhost:8080/api/health
+(readiness `/api/health/ready`), Swagger http://localhost:8080/api/docs (dev only), Mailpit
+http://localhost:8025, Postgres `127.0.0.1:15432`.
 
 ## Repository layout
 
 ```
-apps/api/            NestJS 12 (ESM) + Fastify. src/main.ts, app.module.ts, app.setup.ts (prefix/versioning,
-                     shared with e2e tests), config/ (Zod env validation), health/, i18n/ (backend catalogs,
-                     Phase 2), subsystems/ (Phase 4). Tests: src/**/*.spec.ts (unit), test/**/*.e2e-spec.ts.
+apps/api/            NestJS 12 (ESM) + Fastify. src/main.ts, app.module.ts (global pipe/filter/interceptor/guard),
+                     app.setup.ts (prefix/versioning, shared with e2e tests), swagger.ts, config/ (Zod env),
+                     health/, prisma/ + redis/ (global clients), common/ (AppException + error filter, Zod DTOs +
+                     pipe, request context, @Public + temporary PreAuthGuard, Swagger error decorator),
+                     core/audit/, core/org/ (services hold integrity rules; org-integrity.ts helpers),
+                     generated/ (Prisma client, git-ignored). prisma/: schema.prisma, migrations/, seed.ts.
+                     Tests: src/**/*.spec.ts (unit), test/**/*.e2e-spec.ts (test/support: app, fixtures, test DB).
 apps/web/            Next.js 16 App Router (webpack bundler). messages/<locale>/<ns>.json, src/i18n/
                      (request config, settings, message loading, locale cookie action), src/app, src/components,
                      src/lib, src/types/next-intl.d.ts (type-safe keys), src/subsystems/ (Phase 4-5).
@@ -84,6 +92,12 @@ docker-compose*.yml  base + dev override + prod override.
 - Validation library: **Zod** (shared between API and web).
 - Tests: Vitest (API compiled with SWC for decorator metadata), Supertest for API e2e.
   e2e tests call `configureApp()` so URLs match production.
+- **API patterns** (Phase 1): request/response shapes are Zod schemas in `packages/shared`,
+  wrapped with `createZodDto()` in the API (validation + OpenAPI). Expected failures throw
+  `AppException` (or `notFound`/`conflict`/`unprocessable`) with a code from `ErrorCode`.
+  Every write runs in `prisma.$transaction`, locks the unit/parent rows it depends on
+  (`org-integrity.ts`) and calls `AuditService.record(tx, ...)` inside the same transaction.
+  Lists are paginated (`listQuerySchema`); soft-deleted rows are always filtered out.
 - Commits: Conventional Commits (`feat(org): ...`), enforced by commitlint via Husky hooks
   (hooks run inside the `tools` container).
 - Don't expand scope beyond plan.md; ideas go to `docs/ideas.md`.
@@ -102,6 +116,13 @@ docker-compose*.yml  base + dev override + prod override.
   shared code it uses.
 - ESLint is pinned to 9.x because eslint-config-next's React/import/a11y plugins don't support 10.
 - TypeScript is pinned to ~6.0 (typescript-eslint supports < 6.1).
+- Prisma client is generated into `apps/api/src/generated` on `pnpm install` (postinstall);
+  after editing `schema.prisma` run `make migrate-dev NAME=...` (generates too) and restart
+  the api service. Prisma 7's `migrate reset` does not seed – `make db-reset` seeds explicitly.
+- e2e tests use the `<db>_test` database (auto-created + migrated); the dev stack's Postgres
+  and Redis must be running (`make up`).
+- `pnpm deploy` in the API image runs with `--ignore-scripts` (postinstall `prisma generate`
+  fails outside the workspace; the client is already compiled into `dist/`).
 
 ## How to add a subsystem
 

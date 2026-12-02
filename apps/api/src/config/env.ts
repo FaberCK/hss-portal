@@ -22,6 +22,9 @@ const envSchema = z
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
+    // No defaults: connection strings carry credentials and must be set explicitly.
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    REDIS_URL: z.url({ protocol: /^rediss?$/ }),
     DEFAULT_LOCALE: z
       .string()
       .default(DEFAULT_LOCALE)
@@ -55,6 +58,8 @@ const envSchema = z
       nodeEnv: env.NODE_ENV,
       port: env.API_PORT,
       logLevel: env.LOG_LEVEL,
+      databaseUrl: env.DATABASE_URL,
+      redisUrl: env.REDIS_URL,
       i18n: { defaultLocale, enabledLocales },
     };
   });

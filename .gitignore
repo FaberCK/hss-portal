@@ -9,6 +9,9 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 
+# Generated code (`prisma generate`, run on install)
+apps/api/src/generated/
+
 # Test output
 coverage/
 playwright-report/

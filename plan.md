@@ -385,10 +385,10 @@ Each phase ends with: a working `docker compose up`, green tests, a commit (Conv
 - **Acceptance:** `make up` starts everything; `/` and `/api/health` work through Caddy; start page renders in both `en` and `pl`; CI passes (including i18n check).
 
 ### Phase 1 – Database and organizational structure (backend)
-- [ ] Prisma schema (section 6.1) with English `///` comments, migrations, demo-structure seed (dev, English names).
-- [ ] `org` module: CRUD for Organization/Division/Facility/Department/HUB + `hub_facilities`, `GET /org/tree`.
-- [ ] Integrity validations (unique codes, no deletion of units with active children – cascading deactivation or a block).
-- [ ] Soft-delete, change audit (interceptor).
+- [x] Prisma schema (section 6.1) with English `///` comments, migrations, demo-structure seed (dev, English names).
+- [x] `org` module: CRUD for Organization/Division/Facility/Department/HUB + `hub_facilities`, `GET /org/tree`.
+- [x] Integrity validations (unique codes, no deletion of units with active children – cascading deactivation or a block).
+- [x] Soft-delete, change audit (interceptor).
 - **Acceptance:** e2e tests of CRUD and integrity rules; Swagger describes all endpoints; all exported symbols have English doc comments.
 
 ### Phase 2 – Users and login (backend)
@@ -496,3 +496,18 @@ _(Claude Code fills this in as it goes: date – decision – rationale.)_
 - 2026-12-02 – **Single Caddyfile for dev and prod** – `SITE_ADDRESS=:80` serves plain HTTP in dev (published on :8080), a domain name enables automatic HTTPS in prod.
 - 2026-12-02 – **Health**: `/api/health` (liveness, version-neutral) now; `/api/health/ready` (DB + Redis) comes with Prisma in Phase 1. Web exposes `/healthz` for its container healthcheck.
 - 2026-12-02 – **Dev Postgres published on 127.0.0.1:15432** (not 5432) to avoid clashing with a locally installed PostgreSQL.
+- 2026-12-02 – **Phase 1 completed.** Section 15 questions flagged in the phase report; defaults still apply.
+- 2026-12-02 – **Prisma 7** with the `prisma-client` generator (ESM output in `apps/api/src/generated`, git-ignored, generated on `postinstall`) and the `@prisma/adapter-pg` driver adapter; config in `prisma.config.ts`. `prisma` is a runtime dependency so the API image can run `prisma migrate deploy`.
+- 2026-12-02 – **IDs are UUID v7** (`uuid(7)`, time-ordered, good index locality); timestamps are `timestamptz(3)`.
+- 2026-12-02 – **Integrity policy: block, not cascade.** Delete is refused while non-deleted children exist (409 `ORG_UNIT_HAS_CHILDREN`); deactivation is refused while active children exist (409 `ORG_UNIT_HAS_ACTIVE_CHILDREN`); creating or re-activating a unit needs an active parent (422 `ORG_PARENT_NOT_FOUND` / 409 `ORG_PARENT_INACTIVE`). Explicit bottom-up changes are easier to reason about and audit than silent cascades. Parent rows are locked (`SELECT … FOR UPDATE`) so concurrent child creation and parent deletion cannot leave orphans.
+- 2026-12-02 – **Units do not move between parents** (parent ids are not updatable). Moving a facility would silently change Admin scopes (Phase 3); if needed it becomes an explicit operation (docs/ideas.md).
+- 2026-12-02 – **Codes are unique including soft-deleted rows** (plain unique indexes; Prisma has no partial indexes). A deleted unit's code stays reserved, which also keeps audit history unambiguous. Codes are normalized to upper case.
+- 2026-12-02 – **HUB rules**: a HUB groups facilities of its own organization only; newly added facilities must be ACTIVE, inactive members may stay; `PUT /hubs/:id/facilities` replaces the whole set. Deleting a facility removes its HUB links; deleting a HUB dissolves its links (both audited).
+- 2026-12-02 – **Audit written in the same transaction as the change** by `AuditService`, with before/after snapshots. The "interceptor" part is `RequestContextInterceptor`, which captures actor/IP/User-Agent in AsyncLocalStorage; an interceptor alone could not see the before-state or guarantee atomicity.
+- 2026-12-02 – **Zod DTOs without nestjs-zod** (its peers stop at Nest 11): a small `createZodDto` + global `ZodValidationPipe`, and OpenAPI schemas generated with `z.toJSONSchema()` through Swagger's `_OPENAPI_METADATA_FACTORY`. Schemas live in `packages/shared` for reuse by the web.
+- 2026-12-02 – **One error format** `{ code, message, details }` from a global exception filter; Prisma unique/not-found errors are mapped to `CONFLICT`/`NOT_FOUND`, unknown errors to `INTERNAL_ERROR` (logged, never leaked).
+- 2026-12-02 – **Temporary `PreAuthGuard`**: until Phase 2 adds login, non-`@Public()` routes are refused (401 `AUTH_REQUIRED`) in production and open only in development/test. Keeps "deny by default" true from the first endpoint.
+- 2026-12-02 – **Swagger at `/api/docs` outside production only.**
+- 2026-12-02 – **Readiness** `/api/health/ready` checks PostgreSQL and Redis with a 2 s timeout each, 503 `SERVICE_UNAVAILABLE` with per-dependency status otherwise; liveness stays dependency-free.
+- 2026-12-02 – **E2E tests use a separate `<db>_test` database** (created and migrated by Vitest global setup, truncated between tests, files run sequentially); the dev database is never touched.
+- 2026-12-02 – **Migrations in production** run as a one-off `migrate` service from the API image before the API starts.

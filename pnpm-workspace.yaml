@@ -7,8 +7,13 @@ packages:
 allowBuilds:
   '@swc/core': true
   esbuild: true
+  # Download the Prisma schema engine (migrations) for the current platform.
+  '@prisma/engines': true
+  prisma: true
   # Ships prebuilt binaries as optional dependencies; its script only builds from source.
   '@parcel/watcher': false
+  # Install-time usage analytics (pulled in by @nestjs/swagger); not needed.
+  '@scarf/scarf': false
 
 # pnpm's minimumReleaseAge (default on) keeps freshly published versions out until they
 # have aged; prefer pinning a mature version over adding exclusions here.

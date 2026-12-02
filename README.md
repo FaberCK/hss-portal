@@ -25,6 +25,7 @@ and Caddy. It returns once every service is healthy (the first run takes a few m
 | -------------------------------- | -------------------------------------- |
 | http://localhost:8080            | Portal (through Caddy)                 |
 | http://localhost:8080/api/health | API liveness probe → `{"status":"ok"}` |
+| http://localhost:8080/api/docs   | API explorer (Swagger, dev only)       |
 | http://localhost:8025            | Mailpit (captured e-mails)             |
 
 Verify:
@@ -34,6 +35,11 @@ curl http://localhost:8080/api/health                          # {"status":"ok"}
 curl -H "Accept-Language: pl" http://localhost:8080/ | grep h1  # Witamy w portalu
 make check                                                     # lint, types, i18n, tests
 ```
+
+Database: `make migrate` applies migrations, `make seed` loads a demo structure (organization
+`ACME` with two divisions, four facilities, departments and two HUBs), `make db-reset` starts
+over. Management endpoints need no login in development until Phase 2; in production they are
+refused until authentication exists.
 
 Code changes reload automatically. Stop with `make down` (`make clean` also deletes volumes).
 Run `make help` for all commands.
@@ -50,15 +56,15 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml run --rm --no-dep
 
 ## Repository
 
-| Path                  | Contents                                                          |
-| --------------------- | ----------------------------------------------------------------- |
-| `apps/api`            | NestJS REST API (`/api/v1/...`, health at `/api/health`)          |
-| `apps/web`            | Next.js frontend, message catalogs in `apps/web/messages`         |
-| `packages/shared`     | Code shared by API and web (locales, later types and Zod schemas) |
-| `packages/config`     | tsconfig bases and the ESLint config                              |
-| `packages/i18n-tools` | `pnpm i18n:check` translation quality gate                        |
-| `docker/`             | Dockerfiles and the Caddyfile                                     |
-| `docs/`               | [i18n guide](docs/i18n.md), [ideas backlog](docs/ideas.md)        |
+| Path                  | Contents                                                       |
+| --------------------- | -------------------------------------------------------------- |
+| `apps/api`            | NestJS REST API (`/api/v1/...`, health at `/api/health`)       |
+| `apps/web`            | Next.js frontend, message catalogs in `apps/web/messages`      |
+| `packages/shared`     | Code shared by API and web (locales, error codes, Zod schemas) |
+| `packages/config`     | tsconfig bases and the ESLint config                           |
+| `packages/i18n-tools` | `pnpm i18n:check` translation quality gate                     |
+| `docker/`             | Dockerfiles and the Caddyfile                                  |
+| `docs/`               | [i18n guide](docs/i18n.md), [ideas backlog](docs/ideas.md)     |
 
 ## Production
 

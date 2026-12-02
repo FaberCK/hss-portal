@@ -1,0 +1,381 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createTestApp, resetDatabase, type TestApp } from './support/app.js';
+import { OrgFixtures, V1 } from './support/org-fixtures.js';
+
+const MISSING_ID = '0190a000-0000-7000-8000-000000000000';
+
+/** Integrity rules of the structure (plan.md Phase 1): codes, parents, children, HUBs. */
+describe('Org integrity rules (e2e)', () => {
+  let t: TestApp;
+  let fx: OrgFixtures;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+  });
+  afterAll(async () => {
+    await t.app.close();
+  });
+  beforeEach(async () => {
+    await resetDatabase(t.prisma);
+    fx = new OrgFixtures(t);
+  });
+
+  describe('unique codes', () => {
+    it('organization codes are globally unique (case-insensitive input)', async () => {
+      await fx.organization({ code: 'ACME' });
+      const res = await t
+        .http()
+        .post(`${V1}/organizations`)
+        .send({ code: 'acme', name: 'Other', defaultLocale: 'en', defaultTimezone: 'UTC' })
+        .expect(409);
+      expect(res.body).toMatchObject({ code: 'ORG_CODE_TAKEN', details: { code: 'ACME' } });
+    });
+
+    it('division codes are unique per organization only', async () => {
+      const a = await fx.organization();
+      const b = await fx.organization();
+      await fx.division(a.id, { code: 'NORTH' });
+      await fx.division(b.id, { code: 'NORTH' });
+      const res = await t
+        .http()
+        .post(`${V1}/divisions`)
+        .send({ organizationId: a.id, code: 'north', name: 'Dup' })
+        .expect(409);
+      expect(res.body.code).toBe('ORG_CODE_TAKEN');
+    });
+
+    it('facility, department and HUB codes are unique within their parent', async () => {
+      const { organization, division, facility } = await fx.chain();
+      await fx.facility(division.id, { code: 'F1' });
+      await t
+        .http()
+        .post(`${V1}/facilities`)
+        .send({ divisionId: division.id, code: 'F1', name: 'x' })
+        .expect(409);
+      await fx.department(facility.id, { code: 'D1' });
+      await t
+        .http()
+        .post(`${V1}/departments`)
+        .send({ facilityId: facility.id, code: 'D1', name: 'x' })
+        .expect(409);
+      await fx.hub(organization.id, { code: 'H1' });
+      await t
+        .http()
+        .post(`${V1}/hubs`)
+        .send({ organizationId: organization.id, code: 'H1', name: 'x' })
+        .expect(409);
+    });
+
+    it('renaming a code onto a taken one is rejected; keeping it is fine', async () => {
+      const org = await fx.organization();
+      await fx.division(org.id, { code: 'A' });
+      const b = await fx.division(org.id, { code: 'B' });
+      await t.http().patch(`${V1}/divisions/${b.id}`).send({ code: 'a' }).expect(409);
+      await t.http().patch(`${V1}/divisions/${b.id}`).send({ code: 'B', name: 'Same' }).expect(200);
+    });
+
+    it('codes of deleted units stay reserved', async () => {
+      const org = await fx.organization();
+      const division = await fx.division(org.id, { code: 'OLD' });
+      await t.http().delete(`${V1}/divisions/${division.id}`).expect(204);
+      await t
+        .http()
+        .post(`${V1}/divisions`)
+        .send({ organizationId: org.id, code: 'OLD', name: 'Again' })
+        .expect(409);
+    });
+  });
+
+  describe('parents', () => {
+    it.each([
+      ['divisions', { organizationId: MISSING_ID }],
+      ['facilities', { divisionId: MISSING_ID }],
+      ['departments', { facilityId: MISSING_ID }],
+      ['hubs', { organizationId: MISSING_ID }],
+    ])('%s: missing parent is 422 ORG_PARENT_NOT_FOUND', async (path, parent) => {
+      const res = await t
+        .http()
+        .post(`${V1}/${path}`)
+        .send({ ...parent, code: 'X', name: 'x' })
+        .expect(422);
+      expect(res.body.code).toBe('ORG_PARENT_NOT_FOUND');
+    });
+
+    it('deleted parent counts as missing', async () => {
+      const org = await fx.organization();
+      const division = await fx.division(org.id);
+      await t.http().delete(`${V1}/divisions/${division.id}`).expect(204);
+      const res = await t
+        .http()
+        .post(`${V1}/facilities`)
+        .send({ divisionId: division.id, code: 'X', name: 'x' })
+        .expect(422);
+      expect(res.body.code).toBe('ORG_PARENT_NOT_FOUND');
+    });
+
+    it('inactive parent blocks creating children (409 ORG_PARENT_INACTIVE)', async () => {
+      const org = await fx.organization();
+      const division = await fx.division(org.id);
+      await t
+        .http()
+        .patch(`${V1}/divisions/${division.id}`)
+        .send({ status: 'INACTIVE' })
+        .expect(200);
+      const res = await t
+        .http()
+        .post(`${V1}/facilities`)
+        .send({ divisionId: division.id, code: 'X', name: 'x' })
+        .expect(409);
+      expect(res.body.code).toBe('ORG_PARENT_INACTIVE');
+    });
+
+    it('parent ids cannot be changed by PATCH (units do not move)', async () => {
+      const { facility } = await fx.chain();
+      const other = await fx.chain();
+      const res = await t
+        .http()
+        .patch(`${V1}/facilities/${facility.id}`)
+        .send({ divisionId: other.division.id, name: 'Moved?' })
+        .expect(200);
+      expect(res.body.divisionId).not.toBe(other.division.id);
+    });
+  });
+
+  describe('deleting units with children is blocked', () => {
+    it('organization with divisions', async () => {
+      const { organization } = await fx.chain();
+      const res = await t.http().delete(`${V1}/organizations/${organization.id}`).expect(409);
+      expect(res.body).toMatchObject({
+        code: 'ORG_UNIT_HAS_CHILDREN',
+        details: { children: { divisions: 1 } },
+      });
+    });
+
+    it('organization with only a HUB', async () => {
+      const org = await fx.organization();
+      await fx.hub(org.id);
+      const res = await t.http().delete(`${V1}/organizations/${org.id}`).expect(409);
+      expect(res.body).toMatchObject({
+        code: 'ORG_UNIT_HAS_CHILDREN',
+        details: { children: { hubs: 1 } },
+      });
+    });
+
+    it('division with facilities, facility with departments', async () => {
+      const { division, facility } = await fx.chain();
+      await t.http().delete(`${V1}/divisions/${division.id}`).expect(409);
+      await t.http().delete(`${V1}/facilities/${facility.id}`).expect(409);
+    });
+
+    it('bottom-up deletion of the whole chain succeeds', async () => {
+      const { organization, division, facility, department } = await fx.chain();
+      await t.http().delete(`${V1}/departments/${department.id}`).expect(204);
+      await t.http().delete(`${V1}/facilities/${facility.id}`).expect(204);
+      await t.http().delete(`${V1}/divisions/${division.id}`).expect(204);
+      await t.http().delete(`${V1}/organizations/${organization.id}`).expect(204);
+    });
+  });
+
+  describe('status changes', () => {
+    it('deactivation is blocked while active children exist', async () => {
+      const { organization, division, facility } = await fx.chain();
+      for (const [path, id] of [
+        ['organizations', organization.id],
+        ['divisions', division.id],
+        ['facilities', facility.id],
+      ]) {
+        const res = await t
+          .http()
+          .patch(`${V1}/${path}/${id}`)
+          .send({ status: 'INACTIVE' })
+          .expect(409);
+        expect(res.body.code).toBe('ORG_UNIT_HAS_ACTIVE_CHILDREN');
+      }
+    });
+
+    it('top-down deactivation is possible bottom-up, reactivation top-down', async () => {
+      const { organization, division, facility, department } = await fx.chain();
+      const chain: Array<[string, string]> = [
+        ['departments', department.id],
+        ['facilities', facility.id],
+        ['divisions', division.id],
+        ['organizations', organization.id],
+      ];
+      for (const [path, id] of chain) {
+        await t.http().patch(`${V1}/${path}/${id}`).send({ status: 'INACTIVE' }).expect(200);
+      }
+
+      // A child cannot be reactivated under an inactive parent.
+      const blocked = await t
+        .http()
+        .patch(`${V1}/departments/${department.id}`)
+        .send({ status: 'ACTIVE' })
+        .expect(409);
+      expect(blocked.body.code).toBe('ORG_PARENT_INACTIVE');
+
+      for (const [path, id] of [...chain].reverse()) {
+        await t.http().patch(`${V1}/${path}/${id}`).send({ status: 'ACTIVE' }).expect(200);
+      }
+    });
+
+    it('inactive children do not block deactivation; deleted ones do not block deletion', async () => {
+      const { division, facility, department } = await fx.chain();
+      await t
+        .http()
+        .patch(`${V1}/departments/${department.id}`)
+        .send({ status: 'INACTIVE' })
+        .expect(200);
+      await t
+        .http()
+        .patch(`${V1}/facilities/${facility.id}`)
+        .send({ status: 'INACTIVE' })
+        .expect(200);
+      await t.http().delete(`${V1}/departments/${department.id}`).expect(204);
+      await t.http().delete(`${V1}/facilities/${facility.id}`).expect(204);
+      await t.http().delete(`${V1}/divisions/${division.id}`).expect(204);
+    });
+  });
+
+  describe('HUB facilities', () => {
+    it('HUB spans divisions; replacing the set adds and removes links', async () => {
+      const org = await fx.organization();
+      const north = await fx.division(org.id);
+      const south = await fx.division(org.id);
+      const a = await fx.facility(north.id);
+      const b = await fx.facility(south.id);
+      const c = await fx.facility(south.id);
+      const hub = await fx.hub(org.id);
+
+      const first = await t
+        .http()
+        .put(`${V1}/hubs/${hub.id}/facilities`)
+        .send({ facilityIds: [a.id, b.id] })
+        .expect(200);
+      expect(first.body.facilityIds).toEqual([a.id, b.id].sort());
+
+      const second = await t
+        .http()
+        .put(`${V1}/hubs/${hub.id}/facilities`)
+        .send({ facilityIds: [b.id, c.id] })
+        .expect(200);
+      expect(second.body.facilityIds).toEqual([b.id, c.id].sort());
+
+      const cleared = await t
+        .http()
+        .put(`${V1}/hubs/${hub.id}/facilities`)
+        .send({ facilityIds: [] })
+        .expect(200);
+      expect(cleared.body.facilityIds).toEqual([]);
+    });
+
+    it('rejects facilities that are missing, deleted or in another organization', async () => {
+      const { organization, division } = await fx.chain();
+      const deleted = await fx.facility(division.id);
+      await t.http().delete(`${V1}/facilities/${deleted.id}`).expect(204);
+      const foreign = await fx.chain();
+      const hub = await fx.hub(organization.id);
+
+      for (const facilityId of [MISSING_ID, deleted.id, foreign.facility.id]) {
+        const res = await t
+          .http()
+          .put(`${V1}/hubs/${hub.id}/facilities`)
+          .send({ facilityIds: [facilityId] })
+          .expect(422);
+        expect(res.body).toMatchObject({
+          code: 'ORG_HUB_FACILITY_INVALID',
+          details: { facilityIds: [facilityId] },
+        });
+      }
+    });
+
+    it('inactive facilities cannot be added but may stay', async () => {
+      const { organization, division } = await fx.chain();
+      const member = await fx.facility(division.id);
+      const outsider = await fx.facility(division.id);
+      const hub = await fx.hub(organization.id);
+      await t
+        .http()
+        .put(`${V1}/hubs/${hub.id}/facilities`)
+        .send({ facilityIds: [member.id] })
+        .expect(200);
+      for (const f of [member, outsider]) {
+        await t.http().patch(`${V1}/facilities/${f.id}`).send({ status: 'INACTIVE' }).expect(200);
+      }
+
+      await t
+        .http()
+        .put(`${V1}/hubs/${hub.id}/facilities`)
+        .send({ facilityIds: [member.id] })
+        .expect(200);
+      const res = await t
+        .http()
+        .put(`${V1}/hubs/${hub.id}/facilities`)
+        .send({ facilityIds: [member.id, outsider.id] })
+        .expect(422);
+      expect(res.body.details).toEqual({ facilityIds: [outsider.id] });
+    });
+
+    it('duplicate ids are a validation error', async () => {
+      const { organization, facility } = await fx.chain();
+      const hub = await fx.hub(organization.id);
+      const res = await t
+        .http()
+        .put(`${V1}/hubs/${hub.id}/facilities`)
+        .send({ facilityIds: [facility.id, facility.id] })
+        .expect(400);
+      expect(res.body.code).toBe('VALIDATION_FAILED');
+    });
+
+    it('deleting a facility removes it from its HUBs', async () => {
+      const { organization, division } = await fx.chain();
+      const facility = await fx.facility(division.id);
+      const hub = await fx.hub(organization.id);
+      await t
+        .http()
+        .put(`${V1}/hubs/${hub.id}/facilities`)
+        .send({ facilityIds: [facility.id] })
+        .expect(200);
+      await t.http().delete(`${V1}/facilities/${facility.id}`).expect(204);
+      const res = await t.http().get(`${V1}/hubs/${hub.id}`).expect(200);
+      expect(res.body.facilityIds).toEqual([]);
+    });
+
+    it('deleting a HUB dissolves its links but keeps the facilities', async () => {
+      const { organization, facility } = await fx.chain();
+      const hub = await fx.hub(organization.id);
+      await t
+        .http()
+        .put(`${V1}/hubs/${hub.id}/facilities`)
+        .send({ facilityIds: [facility.id] })
+        .expect(200);
+      await t.http().delete(`${V1}/hubs/${hub.id}`).expect(204);
+      expect(await t.prisma.hubFacility.count({ where: { hubId: hub.id } })).toBe(0);
+      await t.http().get(`${V1}/facilities/${facility.id}`).expect(200);
+    });
+
+    it('replacing facilities of a deleted HUB is a 404', async () => {
+      const org = await fx.organization();
+      const hub = await fx.hub(org.id);
+      await t.http().delete(`${V1}/hubs/${hub.id}`).expect(204);
+      await t.http().put(`${V1}/hubs/${hub.id}/facilities`).send({ facilityIds: [] }).expect(404);
+    });
+  });
+
+  it('concurrent child creation and parent deletion never leave orphans', async () => {
+    const org = await fx.organization();
+    const division = await fx.division(org.id);
+    const [create, remove] = await Promise.all([
+      t
+        .http()
+        .post(`${V1}/facilities`)
+        .send({ divisionId: division.id, code: 'RACE', name: 'Race' }),
+      t.http().delete(`${V1}/divisions/${division.id}`),
+    ]);
+    // Exactly one of them wins; never both.
+    const outcomes = [create.status, remove.status].sort();
+    expect([
+      [201, 409],
+      [204, 422],
+    ]).toContainEqual(outcomes);
+  });
+});
