@@ -1,0 +1,23 @@
+{
+  "name": "@portal/i18n-tools",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Translation catalog quality gate behind `pnpm i18n:check`.",
+  "type": "module",
+  "scripts": {
+    "check": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@formatjs/icu-messageformat-parser": "^3.5.23",
+    "@portal/shared": "workspace:*",
+    "typescript": "~6.0.3"
+  },
+  "devDependencies": {
+    "@portal/config": "workspace:*",
+    "@types/node": "^24.19.4",
+    "tsx": "^4.23.15",
+    "vitest": "^5.1.2"
+  }
+}

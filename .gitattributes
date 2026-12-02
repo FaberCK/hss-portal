@@ -1,0 +1,9 @@
+# Force LF everywhere: files are executed inside Linux containers (shell scripts,
+# git hooks, Caddyfile), and a Windows host with core.autocrlf would otherwise
+# check them out with CRLF and break them.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary

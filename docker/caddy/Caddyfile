@@ -1,0 +1,30 @@
+# Single entry point for the portal (plan.md section 5): the web app and the API share
+# one origin, so cookies can be SameSite=Lax and no CORS is needed.
+#
+# SITE_ADDRESS decides the mode:
+#   dev:  ":80"                 -> plain HTTP (published on localhost:8080 by compose)
+#   prod: "portal.example.com"  -> automatic HTTPS via Let's Encrypt
+
+{
+	# Nothing reconfigures Caddy at runtime, so the admin API stays off.
+	admin off
+	email {$ACME_EMAIL:admin@example.invalid}
+}
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# The API owns everything under /api (including /api/health).
+	handle /api/* {
+		reverse_proxy api:3001
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

@@ -1,0 +1,27 @@
+{
+  "name": "@portal/config",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared tooling configuration: tsconfig bases and the ESLint flat config.",
+  "type": "module",
+  "exports": {
+    "./eslint": "./eslint/index.js",
+    "./tsconfig/*.json": "./tsconfig/*.json"
+  },
+  "scripts": {
+    "test": "node --test eslint/rules/*.test.js"
+  },
+  "dependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint-config-next": "16.4.6",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-i18next": "^6.1.5",
+    "eslint-plugin-jsdoc": "^65.6.3",
+    "globals": "^17.15.0",
+    "typescript-eslint": "^8.74.0"
+  },
+  "peerDependencies": {
+    "eslint": "^9.39.0",
+    "typescript": "~6.0.0"
+  }
+}

@@ -1,0 +1,14 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Supply-chain policy: dependency install scripts are denied unless approved here.
+# Only packages whose scripts merely verify/select a prebuilt native binary are allowed.
+allowBuilds:
+  '@swc/core': true
+  esbuild: true
+  # Ships prebuilt binaries as optional dependencies; its script only builds from source.
+  '@parcel/watcher': false
+
+# pnpm's minimumReleaseAge (default on) keeps freshly published versions out until they
+# have aged; prefer pinning a mature version over adding exclusions here.

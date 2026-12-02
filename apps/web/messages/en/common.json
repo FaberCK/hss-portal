@@ -1,0 +1,14 @@
+{
+  "appName": "Portal",
+  "metadata": {
+    "description": "Company portal"
+  },
+  "home": {
+    "title": "Welcome to the portal",
+    "description": "The foundation is up and running. Sign-in and the organizational structure are coming next.",
+    "localeCount": "{count, plural, one {# language available} other {# languages available}}"
+  },
+  "languageSwitcher": {
+    "label": "Language"
+  }
+}

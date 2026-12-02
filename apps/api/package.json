@@ -1,0 +1,42 @@
+{
+  "name": "@portal/api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Portal REST API (NestJS + Fastify).",
+  "type": "module",
+  "scripts": {
+    "build": "nest build -p tsconfig.build.json",
+    "dev": "nest start --watch -p tsconfig.build.json --preserveWatchOutput",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit",
+    "test:e2e": "vitest run --project e2e",
+    "test:watch": "vitest --project unit"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-fastify": "^12.6.3",
+    "@portal/shared": "workspace:*",
+    "nestjs-pino": "^5.3.2",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^12.0.15",
+    "@nestjs/schematics": "^12.0.17",
+    "@nestjs/testing": "^12.6.3",
+    "@portal/config": "workspace:*",
+    "@swc/core": "^1.16.22",
+    "@types/node": "^24.19.4",
+    "@types/supertest": "^7.2.1",
+    "pino-pretty": "^13.2.0",
+    "supertest": "^7.3.2",
+    "typescript": "~6.0.3",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}

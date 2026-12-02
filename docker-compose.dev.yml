@@ -1,0 +1,89 @@
+# Development override: source bind-mounted, hot reload, Mailpit, Caddy on :8080.
+# Use through the Makefile (`make up`, `make logs`, ...).
+
+x-node-dev: &node-dev
+  build:
+    context: .
+    dockerfile: docker/dev.Dockerfile
+  image: hss-portal-dev:local
+  working_dir: /app
+  env_file: .env
+  environment:
+    NODE_ENV: development
+    # Docker Desktop (Windows/macOS) does not reliably deliver file-change events from
+    # bind mounts into containers, so the watchers poll instead.
+    CHOKIDAR_USEPOLLING: 'true'
+    WATCHPACK_POLLING: 'true'
+    TSC_WATCHFILE: DynamicPriorityPolling
+    TSC_WATCHDIRECTORY: RecursiveDirectoryUsingDynamicPriorityPolling
+  # node_modules of every workspace package live in named volumes: Linux binaries never
+  # land on the host, and the host's files never shadow them. Adding a workspace package
+  # requires adding its volume here (see CLAUDE.md).
+  volumes:
+    - .:/app
+    - node_modules:/app/node_modules
+    - api_node_modules:/app/apps/api/node_modules
+    - web_node_modules:/app/apps/web/node_modules
+    - shared_node_modules:/app/packages/shared/node_modules
+    - config_node_modules:/app/packages/config/node_modules
+    - i18n_tools_node_modules:/app/packages/i18n-tools/node_modules
+    - web_next:/app/apps/web/.next
+
+services:
+  # One-off: installs dependencies and builds @portal/shared before the apps start.
+  install:
+    <<: *node-dev
+    command: sh -c "pnpm install --no-frozen-lockfile && pnpm --filter @portal/shared build"
+    restart: 'no'
+
+  # Rebuilds @portal/shared on change so api/web pick up new shared code.
+  shared:
+    <<: *node-dev
+    command: pnpm --filter @portal/shared dev
+    depends_on:
+      install:
+        condition: service_completed_successfully
+
+  api:
+    <<: *node-dev
+    command: pnpm --filter @portal/api dev
+    depends_on:
+      install:
+        condition: service_completed_successfully
+
+  web:
+    <<: *node-dev
+    command: pnpm --filter @portal/web dev
+    depends_on:
+      install:
+        condition: service_completed_successfully
+
+  # Ad-hoc commands (lint, test, typecheck, pnpm add ...): `make sh` or `make lint`.
+  tools:
+    <<: *node-dev
+    profiles: ['tools']
+    command: sh
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - '127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025'
+
+  postgres:
+    ports:
+      - '127.0.0.1:${POSTGRES_HOST_PORT:-15432}:5432'
+
+  caddy:
+    environment:
+      SITE_ADDRESS: ':80'
+    ports:
+      - '${CADDY_HTTP_PORT:-8080}:80'
+
+volumes:
+  node_modules:
+  api_node_modules:
+  web_node_modules:
+  shared_node_modules:
+  config_node_modules:
+  i18n_tools_node_modules:
+  web_next:

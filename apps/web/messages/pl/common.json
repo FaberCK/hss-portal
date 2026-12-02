@@ -1,0 +1,14 @@
+{
+  "appName": "Portal",
+  "metadata": {
+    "description": "Portal firmowy"
+  },
+  "home": {
+    "title": "Witamy w portalu",
+    "description": "Fundament działa. Logowanie i struktura organizacyjna pojawią się w kolejnych etapach.",
+    "localeCount": "{count, plural, one {# dostępny język} few {# dostępne języki} many {# dostępnych języków} other {# dostępnego języka}}"
+  },
+  "languageSwitcher": {
+    "label": "Język"
+  }
+}

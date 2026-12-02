@@ -1,0 +1,498 @@
+# PLAN: Portal – Module 0 "Access, Organizational Structure and Login"
+
+> Working document for Claude Code. Read it at the start of every session.
+> After finishing each task, tick it `[x]` and add a short note to the "Decision log" at the end.
+
+---
+
+## 1. Goal and scope
+
+Build the foundation of a web portal on which business subsystems will be added in later stages.
+
+**Module 0 covers:**
+
+1. Login / logout / password recovery.
+2. Management of the organizational structure: **Organization → Division → Facility → Department**, plus the auxiliary unit **HUB**.
+3. Management of users and their permissions (portal roles + assignment to scopes).
+4. A **subsystem registry** and a per-subsystem permission mechanism (empty "slots" for future modules).
+5. **Multilanguage (i18n) support across the whole portal** (see section 9).
+6. Audit log of changes.
+7. Infrastructure: Docker (dev + build/prod), CI, deployment to a Linux VPS.
+
+**Out of scope (for now):** business logic of any subsystem, SSO/SAML, MFA (we only leave hooks), mobile app.
+
+---
+
+## 2. Language and documentation conventions (mandatory)
+
+- **All code, identifiers, code comments, commit messages, documentation (README, `docs/`, `CLAUDE.md`) and seed/demo data are written in English.**
+- **Code comments must be in English and must be meaningful**: explain *why*, not *what*. Every exported function, class, NestJS module/service, guard and non-trivial React component gets a short doc comment (TSDoc `/** ... */`). Complex logic (especially access/scope resolution) must be commented step by step.
+- **No hard-coded user-facing strings** in the UI or in e-mail templates – everything goes through the i18n layer (section 9).
+- API error responses use **stable machine-readable error codes** (e.g. `AUTH_INVALID_CREDENTIALS`); the human-readable text is produced by the client in the user's language.
+- Enforce with tooling where possible (ESLint rules such as `eslint-plugin-i18next`/`no-literal-string` for the frontend, `eslint-plugin-jsdoc` / `eslint-plugin-tsdoc` for doc comments on exported symbols).
+
+---
+
+## 3. Portal roles (global level)
+
+| Role | Description | Scope of action |
+|---|---|---|
+| `SUPER_ADMIN` | Manages the whole portal | Entire structure, all users, subsystem registry, settings, audit |
+| `ADMIN` | Manages assigned units | Only Facilities and/or HUBs assigned in `admin_scopes` (+ their Departments and users) |
+| `USER` | Regular user | Can log in to the portal; receives permissions **per subsystem** (section 7) |
+
+### Assumptions about ADMIN (to be confirmed – see section 15)
+
+- Can: edit data of own Facilities, create/edit/deactivate **Departments** in own Facilities, create and edit users assigned to own Facilities, grant them access to subsystems **within the Admin's own scope**.
+- Cannot: create/delete Organizations, Divisions, Facilities and HUBs; assign the `ADMIN`/`SUPER_ADMIN` role; act outside own scope (including via hand-crafted API calls).
+- An Admin's scope = union of: Facilities assigned directly + Facilities belonging to assigned HUBs.
+
+---
+
+## 4. Technology stack (recommendation)
+
+Selection criteria: extensibility (modular monolith with sharp boundaries), ease of development (one language across the repo, strong typing, good support for AI coding agents), simple deployment to a single VPS.
+
+| Layer | Choice | Rationale |
+|---|---|---|
+| Language | **TypeScript** (entire repo) | Shared types/schemas between front and back, one ecosystem |
+| Runtime | **Node.js 22 LTS** (or newer LTS) | Stability, well-supported Docker images |
+| Backend | **NestJS** (Fastify adapter) | Modular architecture = natural "slots" for subsystems; DI, guards, interceptors; OpenAPI |
+| ORM / migrations | **Prisma** | Readable schema, migrations, types; `$queryRaw` for hierarchical queries if needed |
+| Database | **PostgreSQL 17** (min. 16) | Relations, `ltree`/CTEs for hierarchies, JSONB, maturity |
+| Cache / sessions / rate limiting | **Redis 7** | Cache of resolved permissions, token blacklist, login attempt limits |
+| Frontend | **Next.js (App Router) + React + TypeScript** | Route groups (`/s/[subsystem]`), layouts, middleware; easy to extend |
+| UI | **Tailwind CSS + shadcn/ui** (Radix) | Components owned in the repo, full control, accessibility |
+| Client data | **TanStack Query**, **React Hook Form + Zod** | Query cache, forms, validation shared with the backend |
+| **i18n (frontend)** | **next-intl** (or `react-i18next` if a strong reason appears – record it in the decision log) | Message catalogs, ICU plurals, locale-aware formatting, App Router support |
+| **i18n (backend)** | **nestjs-i18n** (or equivalent) | Localized e-mails and server-generated text; locale resolution per request/user |
+| API contract | **OpenAPI** generated from NestJS → generated client (`openapi-typescript` / `orval`) | No hand-maintained API types |
+| Validation | **Zod** (in `shared` package) or `class-validator` in the API – pick one and stick to it | Consistency |
+| Auth | Custom: **argon2id**, short-lived JWT access token + rotating refresh token in an httpOnly cookie | Full control, no vendor lock-in; path to OIDC later |
+| Reverse proxy / TLS | **Caddy** (automatic HTTPS via Let's Encrypt) | Simplest configuration on a VPS (alternative: Traefik) |
+| Monorepo | **pnpm workspaces** (+ optionally Turborepo) | Shared packages, fast builds |
+| Tests | **Vitest/Jest** (unit), **Supertest** (API e2e), **Playwright** (UI e2e) | Full test pyramid |
+| Quality | ESLint, Prettier, `tsc --noEmit`, Husky + lint-staged, Conventional Commits | |
+| CI/CD | **GitHub Actions** → images to **GHCR** → `docker compose pull && up -d` on the VPS | Simple and repeatable |
+| Logs / monitoring | `pino` (JSON logs), health checks, later Prometheus/Grafana or Uptime Kuma | |
+| Mail (dev) | **Mailpit** in docker compose | Preview of password-reset/invitation e-mails |
+
+> Docker is **not an obstacle** – we use it both in dev (hot reload via bind mounts) and in build/prod (multi-stage builds, production images).
+
+---
+
+## 5. Architecture
+
+**Modular monolith**: one API (NestJS), one frontend (Next.js), one database. Subsystems are modules in the API and route groups in the frontend – no microservices at the start. Module boundaries are nevertheless strict, so a service can be extracted later.
+
+```
+                 ┌────────────────────────── VPS (Docker) ──────────────────────────┐
+ Browser ───────►│ Caddy (443)                                                       │
+                 │   ├─ /api/*  ─► api (NestJS)  ─► PostgreSQL                      │
+                 │   └─ /*      ─► web (Next.js)     └► Redis                       │
+                 └───────────────────────────────────────────────────────────────────┘
+```
+
+- Frontend and API are exposed under **one domain** (`/api` proxied by Caddy) → cookies with `SameSite=Lax`, no CORS problems.
+- The API is the single source of truth for permissions. The frontend only shows/hides UI elements based on `/api/me/access`, but **every operation is authorized on the backend**.
+
+### 5.1. Repository structure
+
+```
+portal/
+├─ apps/
+│  ├─ api/                       # NestJS
+│  │  ├─ prisma/                 # schema.prisma, migrations, seed.ts
+│  │  └─ src/
+│  │     ├─ main.ts
+│  │     ├─ common/              # guards, decorators, filters, interceptors, pagination
+│  │     ├─ config/              # env validation
+│  │     ├─ i18n/                # backend translations (e-mails etc.): <locale>/<namespace>.json
+│  │     ├─ core/                # core modules (Module 0)
+│  │     │  ├─ auth/
+│  │     │  ├─ users/
+│  │     │  ├─ org/              # organizations, divisions, facilities, departments, hubs
+│  │     │  ├─ access/           # AccessService (scope and permission resolution)
+│  │     │  ├─ subsystems/       # subsystem registry + per-subsystem roles/permissions
+│  │     │  └─ audit/
+│  │     └─ subsystems/          # <— FUTURE SUBSYSTEMS GO HERE (1 folder = 1 module)
+│  │        └─ _template/        # template + README on how to add a subsystem
+│  └─ web/                       # Next.js
+│     ├─ messages/               # frontend translations: <locale>/<namespace>.json
+│     └─ src/
+│        ├─ i18n/                # locale config, request config, helpers
+│        ├─ app/
+│        │  ├─ (public)/login, forgot-password, reset-password
+│        │  ├─ (portal)/         # layout with navigation after login
+│        │  │  ├─ page.tsx      # dashboard: tiles of available subsystems
+│        │  │  ├─ admin/        # org, users, subsystems, audit
+│        │  │  └─ s/[subsystem]/ # <— FUTURE SUBSYSTEMS (dynamic routes)
+│        ├─ components/          # ui (shadcn), layout, forms, tables
+│        ├─ lib/                 # api-client, auth, permissions helpers
+│        └─ subsystems/          # <— frontend modules of subsystems (manifest + pages + messages)
+├─ packages/
+│  ├─ shared/                    # types, enums (roles, scope types, locales), Zod schemas, constants
+│  └─ config/                    # shared tsconfig, eslint, prettier
+├─ docker/
+│  ├─ api.Dockerfile             # multi-stage: deps → build → runner
+│  ├─ web.Dockerfile
+│  └─ caddy/Caddyfile
+├─ docker-compose.yml            # common base
+├─ docker-compose.dev.yml        # dev override: bind mounts, hot reload, Mailpit
+├─ docker-compose.prod.yml       # prod override: images from GHCR, Caddy, restart policy
+├─ .env.example
+├─ .github/workflows/ci.yml, deploy.yml
+├─ CLAUDE.md                     # project conventions for Claude Code
+├─ plan.md
+└─ README.md
+```
+
+### 5.2. Hook for subsystems
+
+**Backend** – each subsystem is a NestJS module implementing a contract:
+
+```ts
+/**
+ * Describes a subsystem to the portal core.
+ * Registered at startup and synchronized with the `subsystems*` tables.
+ */
+export interface SubsystemManifest {
+  key: string;                  // unique, lower kebab-case, e.g. "warehouse"
+  nameKey: string;              // i18n key of the display name (resolved on the client)
+  descriptionKey?: string;      // i18n key of the description
+  icon?: string;
+  basePath: string;             // frontend route: /s/<key>
+  permissions: { code: string; nameKey: string; descriptionKey?: string }[];   // permission catalog
+  defaultRoles: { code: string; nameKey: string; permissions: string[] }[];    // starter roles
+  supportedScopes: ScopeType[]; // org levels on which access can be granted
+}
+```
+
+- A subsystem module registers its manifest at startup (`SubsystemRegistry.register(manifest)`); the core synchronizes it with the `subsystems`, `subsystem_permissions` and `subsystem_roles` tables.
+- Subsystem endpoints are protected with a decorator:
+  `@RequireSubsystemPermission('warehouse', 'stock.read', { scopeFrom: 'facilityId' })`.
+- A subsystem **does not implement its own login** – it uses the portal session and `AccessService`.
+- A subsystem **ships its own translations** (own namespace) – see section 9.
+
+**Frontend** – each subsystem is a directory `apps/web/src/subsystems/<key>/` with `manifest.ts`, pages and its own message catalogs, mounted under `/s/[subsystem]/...`. The main navigation is built from the list of subsystems available to the user (`/api/me/access`).
+
+**Stub to verify the mechanism:** add one example subsystem `demo` (flag `ENABLE_DEMO_SUBSYSTEM=true` in dev) with 2 permissions, one page and its own translations in all shipped locales – it proves that the registry, permissions, routing and i18n work end-to-end. Disabled by default in prod.
+
+---
+
+## 6. Data model (PostgreSQL / Prisma)
+
+Conventions: `id` = UUID v7 (or cuid2), `createdAt`, `updatedAt`, soft-delete (`deletedAt`) for organizational entities and users, `snake_case` in the database via `@@map`/`@map`. Indexes on foreign keys and searchable fields. Every model and non-obvious field gets an English `///` doc comment in `schema.prisma`.
+
+### 6.1. Organizational structure
+
+| Table | Key fields | Notes |
+|---|---|---|
+| `organizations` | name, code (unique), status, default_locale, default_timezone | Ready for multiple organizations (multi-org); UI for a single one at the start |
+| `divisions` | organization_id, name, code, status | `unique(organization_id, code)` |
+| `facilities` | division_id, name, code, address, status | `unique(division_id, code)` |
+| `departments` | facility_id, name, code, status, parent_department_id (nullable, **unused in MVP**) | `unique(facility_id, code)` |
+| `hubs` | organization_id, name, code, description, status | **Auxiliary**, cross-cutting unit |
+| `hub_facilities` | hub_id, facility_id | M:N – a HUB groups Facilities (also from different Divisions) |
+
+Auxiliary denormalization: keep `organization_id` in `departments` and `facilities` (easier filtering and data isolation).
+
+> **Assumption about HUB:** a HUB is a logical grouping of Facilities (e.g. regional/operational), independent of the Division tree. Assigning an Admin to a HUB gives them the scope of all Facilities of that HUB. If a HUB should work differently – see section 15.
+
+> **Names of units** (organization/division/facility/department/hub names) are stored as plain data in a single language in MVP. The model must not block adding translatable names later (e.g. a `*_translations` table) – record this as a possible extension in `docs/ideas.md`.
+
+### 6.2. Users and access
+
+| Table | Key fields | Notes |
+|---|---|---|
+| `users` | email (unique, lower), password_hash, first_name, last_name, phone?, status (`INVITED`/`ACTIVE`/`DISABLED`/`LOCKED`), global_role (`SUPER_ADMIN`/`ADMIN`/`USER`), organization_id, **locale**, **timezone**, must_change_password, failed_login_count, locked_until, last_login_at, password_changed_at | `locale` = user's preferred UI/e-mail language (nullable → falls back to organization default) |
+| `user_department_memberships` | user_id, department_id, is_primary, position? | "Where the user works"; may belong to many Departments |
+| `admin_scopes` | user_id, scope_type (`FACILITY`/`HUB`), scope_id | Management scope for the `ADMIN` role |
+| `sessions` | user_id, refresh_token_hash, user_agent, ip, expires_at, revoked_at, rotated_from_id | Rotation + reuse detection |
+| `password_reset_tokens` | user_id, token_hash, expires_at, used_at | Single use, short TTL |
+| `invitations` | email, token_hash, invited_by, expires_at, accepted_at, locale | Invitations with password setup; e-mail sent in the invitee's locale |
+| `audit_logs` | actor_user_id, action, entity_type, entity_id, before (JSONB), after (JSONB), ip, user_agent, created_at | Append-only; stores codes, not localized text |
+
+### 6.3. Subsystems
+
+| Table | Key fields |
+|---|---|
+| `subsystems` | key (unique), name_key, description_key, icon, base_path, status (`ACTIVE`/`DISABLED`), supported_scopes |
+| `subsystem_permissions` | subsystem_id, code, name_key, description_key (`unique(subsystem_id, code)`) |
+| `subsystem_roles` | subsystem_id, code, name_key, is_system (`unique(subsystem_id, code)`) |
+| `subsystem_role_permissions` | role_id, permission_id |
+| `user_subsystem_grants` | user_id, subsystem_id, role_id, scope_type (`ORGANIZATION`/`DIVISION`/`FACILITY`/`HUB`/`DEPARTMENT`), scope_id, granted_by, granted_at, expires_at? |
+
+Meaning of `user_subsystem_grants`: "User X has role R in subsystem Y **within scope** Z". A scope works downwards through the tree (a grant on a Division covers its Facilities and Departments; a grant on a HUB covers its Facilities and their Departments).
+
+---
+
+## 7. Permissions – how they work
+
+1. **Portal level:** `global_role` decides access to the admin panel and the management scope (section 3).
+2. **Subsystem level:** `USER` (and an Admin acting as a subsystem user) has permissions resulting from `user_subsystem_grants`. Without a grant the subsystem is invisible and inaccessible (`403`).
+3. **`SUPER_ADMIN`** has full access to portal administration; access to subsystem business data still comes from grants (separation of administration from data) – *to be confirmed, section 15*.
+4. **`AccessService`** (the only place for this logic):
+   - `getManagedFacilityIds(user)` – Facilities managed by an Admin (direct + via HUBs),
+   - `canManage(user, entityType, entityId)` – whether the user can manage the given unit,
+   - `resolveScopeFacilities(scopeType, scopeId)` – expands a scope into a set of Facilities,
+   - `hasPermission(user, subsystemKey, permissionCode, target?)` – evaluates grants including downward inheritance,
+   - `getEffectiveAccess(user)` – DTO for `/api/me/access`.
+   - Results cached in Redis (per user), **invalidated** on every change to structure/grants/scopes.
+5. **NestJS guards:** `JwtAuthGuard` (global), `RolesGuard` (`@Roles('SUPER_ADMIN')`), `ScopeGuard` (`@ManagedScope('facility', 'param:id')`), `SubsystemPermissionGuard`.
+6. **Least privilege** and **deny by default**: an endpoint without an authorization decorator must be detected by a test (a test asserting that every route has an explicit policy – `@Public()` or a role/permission requirement).
+7. All lists (e.g. users, Facilities) are filtered **in the database query** according to the caller's scope – not in the UI.
+
+---
+
+## 8. Authentication and security
+
+**Login flow**
+1. `POST /api/v1/auth/login` (email + password) → verify with argon2id → create session.
+2. The response sets cookies: `access_token` (JWT, ~15 min) and `refresh_token` (opaque, ~7–30 days), both `HttpOnly; Secure; SameSite=Lax`; refresh with `Path=/api/v1/auth`.
+3. `POST /api/v1/auth/refresh` – refresh token rotation; reuse of an old token = revocation of the whole session family.
+4. `POST /api/v1/auth/logout` – revokes the current session; `POST /api/v1/auth/logout-all`.
+5. `GET /api/v1/me` and `GET /api/v1/me/access` – profile and effective permissions.
+
+**Requirements**
+- [ ] Passwords: argon2id, complexity policy (min. 12 characters, no most-common-passwords), a password change revokes other sessions.
+- [ ] Account lockout after N failed attempts (e.g. 5 / 15 min), rate limiting per IP and per account (Redis).
+- [ ] No account enumeration (identical response for password reset regardless of whether the e-mail exists; constant response time where possible).
+- [ ] CSRF protection: `SameSite=Lax` + required custom header (e.g. `X-Requested-With`) or double-submit token for mutating methods.
+- [ ] Security headers (Helmet / Caddy): CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`.
+- [ ] Input validation everywhere (DTO/Zod), no raw SQL built by concatenation.
+- [ ] Secrets only from env / Docker secrets; `.env` in `.gitignore`.
+- [ ] Audit: logins (successful/failed), role/grant/structure changes, password resets.
+- [ ] Future hooks: MFA (TOTP) – field and `SecondFactorProvider` interface; OIDC/SSO – `AuthProvider` interface.
+- [ ] Seed the first `SUPER_ADMIN` from `SEED_SUPERADMIN_EMAIL` / `SEED_SUPERADMIN_PASSWORD` (with `must_change_password=true`). The seed is idempotent.
+
+---
+
+## 9. Multilanguage support (i18n / l10n) – required
+
+The final portal **must be multilanguage**. This is a foundational requirement: the i18n layer is built in **Phase 0/5**, not added at the end.
+
+### 9.1. Requirements
+
+- **Supported locales are configuration, not code.** The list lives in `packages/shared` (`SUPPORTED_LOCALES`, `DEFAULT_LOCALE`) and in env (`DEFAULT_LOCALE`, `ENABLED_LOCALES`). Adding a language = adding message catalogs + registering the locale; no component changes.
+- **Locales shipped in Module 0:** `en` (source language) and `pl`. The architecture must allow adding more (e.g. `de`, `uk`, `cs`) without refactoring. Default locale is configurable (`DEFAULT_LOCALE`).
+- **Locale resolution order (frontend and backend):** user profile (`users.locale`) → organization default (`organizations.default_locale`) → browser `Accept-Language` (for not-logged-in pages) → `DEFAULT_LOCALE`.
+- **Language switcher:** available on the login page (stored in a cookie) and in the user menu/profile (persisted to `users.locale`).
+- **Message catalogs:** JSON files per locale and namespace: `apps/web/messages/<locale>/<namespace>.json`, e.g. `common`, `auth`, `admin`, `errors`, `subsystems.<key>`. Use **ICU MessageFormat** for plurals, genders and interpolation. Keys are descriptive and stable (e.g. `admin.users.form.email.label`), never the English sentence itself.
+- **Backend:** localized e-mails (password reset, invitation, lockout notice) rendered in the **recipient's** locale. API errors return **codes** + parameters; no localized text in API responses except e-mails. Backend catalogs live in `apps/api/src/i18n/<locale>/`.
+- **Formatting:** dates, times, numbers, currencies and lists formatted with `Intl` / next-intl formatters according to locale and the user's timezone (`users.timezone`, fallback to organization). Store all timestamps in UTC.
+- **Subsystems:** every subsystem registers its own translation namespace and ships catalogs for all enabled locales; manifests reference i18n keys (`nameKey`, ...), not literal names. The `_template` subsystem demonstrates this.
+- **Layout robustness:** use CSS logical properties (`margin-inline-start`, etc.) and avoid fixed-width text containers so RTL languages (e.g. Arabic, Hebrew) can be added later; `dir` attribute set from locale metadata.
+- **Fallback:** a missing key falls back to the default locale (and is logged in dev); it must never render a raw key in production silently – CI catches missing keys first.
+
+### 9.2. Tooling and quality gates
+
+- [x] A script `pnpm i18n:check` (run in CI) verifies that: every key used in code exists in the source locale (`en`), every enabled locale has the same key set (no missing/extra keys), ICU syntax is valid, and no unused keys remain.
+- [x] ESLint rule forbidding literal user-facing strings in JSX (allow-list for technical strings).
+- [x] Type-safe keys (generated TypeScript types from the `en` catalog) so a typo in a key fails the typecheck.
+- [ ] Playwright e2e: switch language on the login page, log in, verify the persisted preference after re-login, and check that a localized e-mail is sent in the user's language (via Mailpit API).
+- [ ] Documentation `docs/i18n.md` (in English): how to add a language, how to add keys, naming conventions, how subsystems add namespaces, translation workflow (e.g. export/import for translators).
+
+---
+
+## 10. API (REST outline, prefix `/api/v1`)
+
+| Area | Endpoints (abbreviated) | Who |
+|---|---|---|
+| Auth | `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/accept-invitation`, `POST /auth/change-password` | public / logged in |
+| Profile | `GET /me`, `PATCH /me` (incl. `locale`, `timezone`), `GET /me/access`, `GET /me/sessions`, `DELETE /me/sessions/:id` | logged in |
+| Organizations | `GET/POST /organizations`, `GET/PATCH/DELETE /organizations/:id` | SUPER_ADMIN |
+| Divisions | `GET/POST /divisions`, `GET/PATCH/DELETE /divisions/:id` | SUPER_ADMIN (read: ADMIN in scope) |
+| Facilities | `GET/POST /facilities`, `GET/PATCH/DELETE /facilities/:id` | SUPER_ADMIN (write); ADMIN (read + edit own) |
+| Departments | `GET/POST /departments`, `GET/PATCH/DELETE /departments/:id` | SUPER_ADMIN; ADMIN in own Facilities |
+| HUBs | `GET/POST /hubs`, `GET/PATCH/DELETE /hubs/:id`, `PUT /hubs/:id/facilities` | SUPER_ADMIN (write); ADMIN (read own) |
+| Structure tree | `GET /org/tree` (filtered by scope) | SUPER_ADMIN / ADMIN |
+| Users | `GET/POST /users`, `GET/PATCH /users/:id`, `POST /users/:id/disable`, `/enable`, `/reset-password`, `/invite` | SUPER_ADMIN; ADMIN in scope |
+| Admin scopes | `GET/PUT /users/:id/admin-scopes` | SUPER_ADMIN |
+| Memberships | `GET/PUT /users/:id/memberships` | SUPER_ADMIN; ADMIN in scope |
+| Subsystems | `GET /subsystems`, `PATCH /subsystems/:key` (enable/disable), `GET /subsystems/:key/roles`, `GET /subsystems/:key/permissions` | SUPER_ADMIN (write); ADMIN (read) |
+| Grants | `GET/PUT /users/:id/subsystem-grants` | SUPER_ADMIN; ADMIN in scope |
+| Audit | `GET /audit-logs` (filters: actor, entity, date range) | SUPER_ADMIN; ADMIN (own scope only) |
+| Health | `GET /health` (liveness), `GET /health/ready` (DB + Redis) | public (internal) |
+
+Common: pagination (cursor/offset), sorting, search, consistent error format (`{ code, message, details }` where `message` is a developer-facing English text and `code` is what clients translate), Swagger docs at `/api/docs` (dev only or behind the SUPER_ADMIN role). All API documentation and Swagger descriptions are in English.
+
+---
+
+## 11. Frontend – screens and UX
+
+**Public**
+- Login, "Forgot password", set new password, accept invitation. All with a **language switcher**.
+
+**After login (portal layout)**
+- Top bar: portal name, language switcher, theme switcher, user menu (profile, sessions, log out).
+- Dashboard: tiles of subsystems available to the user (from `/me/access`); a message when no subsystems are assigned.
+- Profile: data, **language and timezone preferences**, password change, active sessions.
+
+**Admin panel (`/admin`)** – visible to `ADMIN` and `SUPER_ADMIN`, content filtered by scope
+- **Structure:** tree Organization → Division → Facility → Department with add/edit/deactivate actions; separate **HUBs** tab (list + assigning Facilities).
+- **Users:** list with filters (status, role, Facility/Department), user form (incl. preferred language), assignments to Departments, Admin scopes (Super Admin only), **subsystem access matrix** (subsystem × role × scope).
+- **Subsystems:** list of registered subsystems, status, catalog of permissions and roles (read-only preview).
+- **Audit:** table of events with filters (event types rendered via translated labels).
+
+**UX / technical requirements**
+- [ ] i18n from day one (section 9); no hard-coded strings.
+- [ ] Responsive (desktop-first, usable on tablet).
+- [ ] Accessibility (WCAG AA – use Radix/shadcn, labels, focus, contrast); `lang` and `dir` attributes on `<html>` follow the active locale.
+- [ ] Consistent states: loading (skeleton), empty, error, no permission (403).
+- [ ] Next.js middleware redirects unauthenticated users to `/login` (with `returnTo`); real authorization is still on the API.
+- [ ] Confirmations for destructive operations; soft-delete instead of hard delete.
+
+---
+
+## 12. Docker and environments
+
+### 12.1. Dev (`docker compose -f docker-compose.yml -f docker-compose.dev.yml up`)
+- Services: `postgres`, `redis`, `api` (watch mode, bind mount `apps/api`), `web` (Next dev, bind mount), `mailpit` (UI on :8025), optionally `adminer`/`pgadmin`.
+- Hot reload works without rebuilding images; `node_modules` in a named volume (avoids host-platform problems).
+- Commands in `Makefile` or `package.json`: `make up`, `make down`, `make logs`, `make migrate`, `make seed`, `make test`, `make lint`, `make i18n-check`, `make psql`.
+- Migrations and seed are run explicitly (a command), not "magically" on every start.
+
+### 12.2. Build / Prod
+- **Multi-stage Dockerfile** for `api` and `web`: `deps` → `build` → `runner` (minimal image, non-root user, `NODE_ENV=production`, healthcheck). Next.js in `output: 'standalone'` mode.
+- Images tagged with commit SHA + `latest`/version, published to GHCR in CI.
+- `docker-compose.prod.yml`: `caddy`, `web`, `api`, `postgres`, `redis`; `restart: unless-stopped`; internal network – **only Caddy exposes 80/443**; volumes: `pgdata`, `redisdata`, `caddy_data`.
+- Prod migrations: a separate step / one-off container `api migrate` (`prisma migrate deploy`) before starting the new version.
+- Backup: `pg_dump` script in host cron + retention + recommendation of off-VPS copies; describe the restore procedure in `docs/operations.md`.
+- Health: `healthcheck` in compose for all services; `depends_on: condition: service_healthy`.
+
+### 12.3. CI/CD (GitHub Actions)
+- `ci.yml` (PR): install (pnpm cache) → lint → typecheck → **i18n check** → unit → API e2e (Postgres/Redis services) → build images (no push).
+- `deploy.yml` (merge to `main` / tag): build + push to GHCR → SSH to VPS → `docker compose pull && docker compose up -d` → migrations → smoke test `/health/ready`.
+- Secrets: in GitHub Secrets / on the VPS in an `.env` file (chmod 600), never in the repo.
+
+### 12.4. Configuration (`.env.example`)
+`DATABASE_URL`, `REDIS_URL`, `JWT_ACCESS_SECRET`, `JWT_ACCESS_TTL`, `REFRESH_TTL_DAYS`, `COOKIE_DOMAIN`, `APP_URL`, `SMTP_HOST/PORT/USER/PASS/FROM`, `SEED_SUPERADMIN_EMAIL`, `SEED_SUPERADMIN_PASSWORD`, `DEFAULT_LOCALE`, `ENABLED_LOCALES`, `DEFAULT_TIMEZONE`, `ENABLE_DEMO_SUBSYSTEM`, `LOG_LEVEL`, `RATE_LIMIT_*`. Env validation at startup (the app does not start with a bad configuration). Every variable in `.env.example` has an English explanatory comment.
+
+---
+
+## 13. Implementation plan (phases)
+
+Each phase ends with: a working `docker compose up`, green tests, a commit (Conventional Commits) and an update of this file. **Do not move to the next phase until the acceptance criteria of the previous one are met.**
+
+### Phase 0 – Repo foundation and Docker
+- [x] pnpm monorepo, `apps/api`, `apps/web`, `packages/shared`, `packages/config`.
+- [x] ESLint/Prettier/tsconfig, Husky + lint-staged, commitlint; lint rules for English doc comments and no literal UI strings.
+- [x] Dockerfiles (dev + prod), `docker-compose*.yml`, Caddyfile, `.env.example`, Makefile.
+- [x] `GET /health` in the API, start page in web; Caddy proxies both.
+- [x] **i18n skeleton:** `SUPPORTED_LOCALES`/`DEFAULT_LOCALE` in `packages/shared`, next-intl configured, `en` + `pl` catalogs with `common` namespace, language switcher stub, `pnpm i18n:check` script wired into CI.
+- [x] `CLAUDE.md` (conventions incl. language rules, commands, rules for adding subsystems) and `README.md` – in English.
+- **Acceptance:** `make up` starts everything; `/` and `/api/health` work through Caddy; start page renders in both `en` and `pl`; CI passes (including i18n check).
+
+### Phase 1 – Database and organizational structure (backend)
+- [ ] Prisma schema (section 6.1) with English `///` comments, migrations, demo-structure seed (dev, English names).
+- [ ] `org` module: CRUD for Organization/Division/Facility/Department/HUB + `hub_facilities`, `GET /org/tree`.
+- [ ] Integrity validations (unique codes, no deletion of units with active children – cascading deactivation or a block).
+- [ ] Soft-delete, change audit (interceptor).
+- **Acceptance:** e2e tests of CRUD and integrity rules; Swagger describes all endpoints; all exported symbols have English doc comments.
+
+### Phase 2 – Users and login (backend)
+- [ ] `users` module (incl. `locale`, `timezone`) + `SUPER_ADMIN` seed.
+- [ ] `auth` module: login, refresh with rotation, logout, password reset, invitations, password change, account lockout, rate limiting.
+- [ ] E-mail sending (`MailService` abstraction, Mailpit in dev) with **localized templates** (`en`, `pl`) rendered in the recipient's locale.
+- [ ] Stable error codes for all auth failures.
+- [ ] `/me`, `/me/sessions`.
+- **Acceptance:** tests of happy paths and attacks (refresh-token reuse, brute force, expired tokens); login audit; e-mail language test.
+
+### Phase 3 – Authorization and scopes (backend)
+- [ ] `AccessService`, `admin_scopes`, guards (`RolesGuard`, `ScopeGuard`), cache + invalidation in Redis.
+- [ ] List filtering by scope, user endpoints with Admin restrictions.
+- [ ] Test "every route has an explicit access policy".
+- **Acceptance:** test matrix: SUPER_ADMIN / ADMIN (Facility, HUB, out of scope) / USER × operations → expected `200/403/404`.
+
+### Phase 4 – Subsystem registry and grants (backend)
+- [ ] `SubsystemRegistry`, `SubsystemManifest` contract (i18n-key based), DB synchronization.
+- [ ] Tables and endpoints for roles/permissions/grants, `SubsystemPermissionGuard`, `/me/access`.
+- [ ] `demo` subsystem (behind a flag) + `_template` + README "How to add a subsystem" (incl. how to add its translations).
+- **Acceptance:** a user with a grant in `demo` sees and calls endpoints; without a grant `403`; downward scope inheritance works (tests).
+
+### Phase 5 – Frontend: login and portal shell
+- [ ] Layout, theme, full i18n wiring (`en`, `pl`), locale resolution order (section 9.1), language switcher (login page + user menu), generated API client from OpenAPI, TanStack Query.
+- [ ] Pages: login, forgot/reset, accept-invitation, profile (+ language/timezone, sessions, password change).
+- [ ] Redirect middleware, session-expiry handling (silent refresh).
+- [ ] Dashboard with subsystem tiles + route `/s/[subsystem]` (renders module from `src/subsystems`, loads its translation namespace).
+- **Acceptance:** Playwright tests: login, wrong password (localized error), logout, password reset, redirect of an unauthenticated user, language switch persisted per user.
+
+### Phase 6 – Frontend: admin panel
+- [ ] Structure: tree + forms + HUBs.
+- [ ] Users: list, form, memberships, Admin scopes, subsystem access matrix.
+- [ ] Subsystems (preview), Audit (translated event labels).
+- [ ] UI element visibility according to `/me/access` (without relying on it for security).
+- **Acceptance:** e2e: Super Admin creates a structure → creates an Admin with a scope → the Admin logs in and sees/edits only their scope → the Admin grants a user access to `demo` → the user sees the tile. Every admin screen is fully translated in `en` and `pl`.
+
+### Phase 7 – Hardening and VPS deployment
+- [ ] Security headers, CSP, cookie review, dependency review (`pnpm audit`).
+- [ ] Prod images, `docker-compose.prod.yml`, Caddy with TLS, deploy pipeline, backup + restore procedure.
+- [ ] `docs/operations.md` (deploy, rollback, migrations, backup, secret rotation, creating the first Super Admin) and `docs/i18n.md` – in English.
+- [ ] Basic login load test (e.g. k6) and DB index review.
+- **Acceptance:** deployment from scratch on a clean VPS following the docs; smoke tests green; rollback verified.
+
+---
+
+## 14. Testing and quality
+
+- **Unit:** `AccessService` (most important logic – coverage as complete as possible), auth services, validations, i18n locale-resolution helper.
+- **API e2e (Supertest + real Postgres/Redis in Docker):** role × scope matrix, auth paths.
+- **UI e2e (Playwright):** key scenarios from phases 5–6, in at least two locales.
+- **Definition of Done for each task:** code + tests + types without errors + lint clean + **English doc comments on all exported/non-trivial code** + **no hard-coded UI strings; `pnpm i18n:check` passes** + OpenAPI docs updated + audit entry (if it changes data) + no secrets in the repo.
+
+---
+
+## 15. Open questions / assumptions to confirm
+
+Adopt the stated defaults until the project owner decides otherwise (record them in the "Decision log"), but **flag them after Phase 1**:
+
+1. **HUB** – is it a grouping of Facilities (assumed), or an independent parent/parallel unit with its own Departments?
+2. **Multiple organizations** – does the portal serve several independent Organizations (the model allows it; the UI defaults to one)?
+3. **Admin permissions scope** – can an Admin create Facilities/HUBs and grant the Admin role (default: no)?
+4. **User membership** – must a user belong to at least one Department (default: no, optional)?
+5. **Super Admin access to subsystem data** – does it come from grants only (default: yes) or is it automatically full?
+6. **Account creation** – invitations/manual by admins only (default), or also self-registration? Is an e-mail domain restriction required?
+7. **MFA / SSO (Microsoft Entra ID, Google)** – when and for whom?
+8. **Domain, portal name, branding** – working name, domain and colors.
+9. **Data retention** – how long to keep audit logs and sessions; GDPR requirements (user data export/erasure).
+10. **VPS parameters** – RAM/CPU/disk (affects container limits and backup strategy).
+11. **Languages** – besides `en` and `pl`, which languages are planned and who provides translations? Which locale is the default? Should unit names (Division/Facility/Department/HUB) be translatable?
+
+---
+
+## 16. Conventions for Claude Code
+
+- Work in **phases** from section 13, in small, coherent commits (`feat(org): …`, `fix(auth): …`).
+- Before a major architectural decision not covered by the plan – **stop and ask**; make smaller decisions yourself and record them in the "Decision log".
+- Do not add dependencies without need; prefer popular, maintained libraries; record the rationale for major new dependencies.
+- Run all commands **in containers** (via `make` / `docker compose exec`) so the environment is reproducible.
+- **Everything in the codebase is in English** – identifiers, comments, commit messages, docs, seed data. **User-facing text exists only in translation catalogs** (`en` is the source, `pl` shipped alongside).
+- Write useful English comments: doc comments on exported symbols, "why" comments on non-obvious logic, and especially thorough comments in `AccessService`, guards and auth code.
+- Permission logic only in `AccessService` and guards – never scattered across controllers/components.
+- Do not log passwords, tokens or full personal data.
+- Keep `CLAUDE.md` up to date (commands, structure, conventions) – it is your project memory.
+
+---
+
+## 17. Decision log
+
+_(Claude Code fills this in as it goes: date – decision – rationale.)_
+
+- 2026-12-02 – **Phase 0 completed.** Defaults of section 15 adopted; nothing blocking for Phase 0.
+- 2026-12-02 – **Node.js 24 LTS** (`node:24-alpine`) – current LTS; all chosen tools support it.
+- 2026-12-02 – **ESM everywhere** (`"type": "module"`, `module: nodenext`) – NestJS 12 is ESM-only; one module system for the whole repo.
+- 2026-12-02 – **TypeScript pinned to ~6.0** (not 7.0) – typescript-eslint supports `<6.1` and the Nest 12 CLI ships TS 6.0.
+- 2026-12-02 – **ESLint 9.39 (not 10)** – eslint-config-next's bundled `eslint-plugin-react`/`-import`/`-jsx-a11y` do not support ESLint 10. Dev-only tool, low risk; revisit (docs/ideas.md).
+- 2026-12-02 – **pnpm 12 supply-chain defaults kept**: `minimumReleaseAge` (versions published within the last day are rejected, so Next is pinned to 16.4.6 rather than 16.5.0 released the same day) and install scripts denied except `allowBuilds` (`@swc/core`, `esbuild`).
+- 2026-12-02 – **Zod** is the single validation library (env config now; DTOs shared with the web later) – section 4 asked to pick one.
+- 2026-12-02 – **Vitest** for all tests (API compiled with `unplugin-swc` for decorator metadata), Supertest for API e2e – one runner across the monorepo; Nest 12's default Jest setup needs experimental VM modules for ESM.
+- 2026-12-02 – **Locale not in the URL**: next-intl without i18n routing; locale resolved per request by `resolveLocale()` in `packages/shared` (user → cookie → organization → Accept-Language → default). The portal sits behind a login, so localized URLs bring no SEO value and would complicate the subsystem routes.
+- 2026-12-02 – **Language names via `Intl.DisplayNames`** (autonyms), not catalogs – no translation needed per language pair.
+- 2026-12-02 – **`pnpm i18n:check` implemented in `packages/i18n-tools`** using the TypeScript compiler API to bind `t()` calls to their `useTranslations`/`getTranslations` namespace (regexes cannot handle several translators per file). It also checks that translations keep the source placeholders.
+- 2026-12-02 – **"English comments" enforced heuristically** by a local ESLint rule that rejects non-ASCII letters in comments; doc comments enforced by `eslint-plugin-jsdoc` (`require-jsdoc`, `publicOnly`).
+- 2026-12-02 – **Web uses webpack, not Turbopack** (dev and build) – Docker Desktop on Windows does not forward bind-mount file events; webpack polling reloads in ~3 s, Turbopack's polling recompiled but kept serving stale server components. Same bundler in prod for parity.
+- 2026-12-02 – **Dev containers**: one toolchain image for all Node services, repo bind-mounted, `node_modules` per workspace package in named volumes, a one-off `install` service gates the apps, a `tools` profile service runs lint/test/typecheck. Husky hooks run lint-staged/commitlint in that container so the host needs only Docker.
+- 2026-12-02 – **Single Caddyfile for dev and prod** – `SITE_ADDRESS=:80` serves plain HTTP in dev (published on :8080), a domain name enables automatic HTTPS in prod.
+- 2026-12-02 – **Health**: `/api/health` (liveness, version-neutral) now; `/api/health/ready` (DB + Redis) comes with Prisma in Phase 1. Web exposes `/healthz` for its container healthcheck.
+- 2026-12-02 – **Dev Postgres published on 127.0.0.1:15432** (not 5432) to avoid clashing with a locally installed PostgreSQL.

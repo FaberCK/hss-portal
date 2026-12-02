@@ -1,0 +1,16 @@
+{
+  "catalogs": [
+    {
+      "name": "web",
+      "dir": "apps/web/messages",
+      "sources": ["apps/web/src"],
+      "dynamicKeyPrefixes": []
+    },
+    {
+      "name": "api",
+      "dir": "apps/api/src/i18n",
+      "sources": [],
+      "dynamicKeyPrefixes": []
+    }
+  ]
+}

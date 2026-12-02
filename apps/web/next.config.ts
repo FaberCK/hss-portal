@@ -1,0 +1,24 @@
+import path from 'node:path';
+import type { NextConfig } from 'next';
+import createNextIntlPlugin from 'next-intl/plugin';
+
+// Scripts always run with the app directory as cwd (pnpm --filter / Docker WORKDIR),
+// so the monorepo root is two levels up. Needed for file tracing of workspace packages.
+const monorepoRoot = path.resolve(process.cwd(), '../..');
+
+const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
+
+// Bundler: webpack (`--webpack` in package.json scripts), not Turbopack. In Docker Desktop
+// on Windows/macOS, bind-mount file events never reach the container; webpack's polling
+// (WATCHPACK_POLLING) reloads reliably, Turbopack's polling did not re-render server
+// components. Production builds use the same bundler for dev/prod parity. See the
+// decision log in plan.md.
+const nextConfig: NextConfig = {
+  // Self-contained server bundle for a small production image (plan.md section 12.2).
+  output: 'standalone',
+  outputFileTracingRoot: monorepoRoot,
+  poweredByHeader: false,
+  reactStrictMode: true,
+};
+
+export default withNextIntl(nextConfig);

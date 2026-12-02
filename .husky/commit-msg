@@ -1,0 +1,2 @@
+# Enforce Conventional Commits (commitlint.config.js), inside the dev tools container.
+docker compose -f docker-compose.yml -f docker-compose.dev.yml run --rm --no-deps -T tools pnpm exec commitlint --edit "$1"

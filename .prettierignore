@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+**/dist
+**/.next
+**/coverage
+**/node_modules
+**/next-env.d.ts
+.husky/_
+plan.md
