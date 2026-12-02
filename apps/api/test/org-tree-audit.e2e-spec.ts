@@ -1,6 +1,6 @@
 import { AuditAction } from '@portal/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createTestApp, resetDatabase, type TestApp } from './support/app.js';
+import { createTestApp, resetState, signInAsSuperAdmin, type TestApp } from './support/app.js';
 import { OrgFixtures, V1 } from './support/org-fixtures.js';
 
 describe('Org tree and audit (e2e)', () => {
@@ -14,7 +14,8 @@ describe('Org tree and audit (e2e)', () => {
     await t.app.close();
   });
   beforeEach(async () => {
-    await resetDatabase(t.prisma);
+    await resetState(t);
+    await signInAsSuperAdmin(t);
     fx = new OrgFixtures(t);
   });
 
@@ -125,7 +126,7 @@ describe('Org tree and audit (e2e)', () => {
         before: expect.objectContaining({ name: 'Before' }),
         after: expect.objectContaining({ name: 'After' }),
         userAgent: 'e2e-agent',
-        actorUserId: null,
+        actorUserId: expect.any(String),
       });
       expect(updated?.ip).toBeTruthy();
       expect(deleted?.after).toMatchObject({ deletedAt: expect.any(String) });

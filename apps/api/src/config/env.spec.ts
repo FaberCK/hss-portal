@@ -5,6 +5,10 @@ import { loadConfig } from './env.js';
 const REQUIRED = {
   DATABASE_URL: 'postgresql://user:secret@postgres:5432/portal',
   REDIS_URL: 'redis://redis:6379/0',
+  APP_URL: 'http://localhost:8080/',
+  JWT_ACCESS_SECRET: 'a'.repeat(32),
+  SMTP_HOST: 'mailpit',
+  SMTP_FROM: 'Portal <no-reply@example.invalid>',
 };
 
 describe('loadConfig', () => {
@@ -16,8 +20,47 @@ describe('loadConfig', () => {
       logLevel: 'info',
       databaseUrl: REQUIRED.DATABASE_URL,
       redisUrl: REQUIRED.REDIS_URL,
-      i18n: { defaultLocale: 'en', enabledLocales: ['en', 'pl'] },
+      appUrl: 'http://localhost:8080',
+      i18n: { defaultLocale: 'en', enabledLocales: ['en', 'pl'], defaultTimezone: 'UTC' },
+      auth: {
+        accessSecret: REQUIRED.JWT_ACCESS_SECRET,
+        accessTtlSeconds: 900,
+        refreshTtlDays: 14,
+        cookieDomain: undefined,
+        secureCookies: false,
+      },
+      mail: {
+        host: 'mailpit',
+        port: 587,
+        user: undefined,
+        pass: undefined,
+        from: REQUIRED.SMTP_FROM,
+      },
+      rateLimit: { loginPerIp: 20, loginPerAccount: 5, windowSeconds: 900 },
     });
+  });
+
+  it('parses token lifetimes', () => {
+    expect(loadConfig({ ...REQUIRED, JWT_ACCESS_TTL: '1h' }).auth.accessTtlSeconds).toBe(3600);
+    expect(loadConfig({ ...REQUIRED, JWT_ACCESS_TTL: '30s' }).auth.accessTtlSeconds).toBe(30);
+    expect(() => loadConfig({ ...REQUIRED, JWT_ACCESS_TTL: '15' })).toThrow(/JWT_ACCESS_TTL/);
+  });
+
+  it('rejects short JWT secrets and the example secret in production', () => {
+    expect(() => loadConfig({ ...REQUIRED, JWT_ACCESS_SECRET: 'short' })).toThrow(
+      /JWT_ACCESS_SECRET/,
+    );
+    expect(() =>
+      loadConfig({
+        ...REQUIRED,
+        NODE_ENV: 'production',
+        JWT_ACCESS_SECRET: 'change-me-in-every-environment-0123456789abcdef',
+      }),
+    ).toThrow(/JWT_ACCESS_SECRET/);
+  });
+
+  it('secure cookies only in production', () => {
+    expect(loadConfig({ ...REQUIRED, NODE_ENV: 'production' }).auth.secureCookies).toBe(true);
   });
 
   it('parses explicit values', () => {
@@ -30,7 +73,7 @@ describe('loadConfig', () => {
       ENABLED_LOCALES: 'pl,en',
     });
     expect(config.port).toBe(4000);
-    expect(config.i18n).toEqual({ defaultLocale: 'pl', enabledLocales: ['pl', 'en'] });
+    expect(config.i18n).toMatchObject({ defaultLocale: 'pl', enabledLocales: ['pl', 'en'] });
   });
 
   it('requires the database and Redis URLs', () => {

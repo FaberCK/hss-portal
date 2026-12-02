@@ -14,6 +14,12 @@ export interface AuditEntry {
   before?: object | null;
   /** State after the change. */
   after?: object | null;
+  /**
+   * Overrides the actor from the request context: for events where the request has no
+   * authenticated user yet but the actor is known (a successful sign-in, an accepted
+   * invitation).
+   */
+  actorUserId?: string | null;
 }
 
 /**
@@ -40,7 +46,8 @@ export class AuditService {
         entityId: entry.entityId,
         before: toJson(entry.before),
         after: toJson(entry.after),
-        actorUserId: context?.actorUserId ?? null,
+        actorUserId:
+          entry.actorUserId !== undefined ? entry.actorUserId : (context?.actorUserId ?? null),
         ip: context?.ip ?? null,
         userAgent: context?.userAgent ?? null,
       },

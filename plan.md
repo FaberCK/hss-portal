@@ -255,16 +255,16 @@ Meaning of `user_subsystem_grants`: "User X has role R in subsystem Y **within s
 5. `GET /api/v1/me` and `GET /api/v1/me/access` – profile and effective permissions.
 
 **Requirements**
-- [ ] Passwords: argon2id, complexity policy (min. 12 characters, no most-common-passwords), a password change revokes other sessions.
-- [ ] Account lockout after N failed attempts (e.g. 5 / 15 min), rate limiting per IP and per account (Redis).
-- [ ] No account enumeration (identical response for password reset regardless of whether the e-mail exists; constant response time where possible).
-- [ ] CSRF protection: `SameSite=Lax` + required custom header (e.g. `X-Requested-With`) or double-submit token for mutating methods.
+- [x] Passwords: argon2id, complexity policy (min. 12 characters, no most-common-passwords), a password change revokes other sessions.
+- [x] Account lockout after N failed attempts (e.g. 5 / 15 min), rate limiting per IP and per account (Redis).
+- [x] No account enumeration (identical response for password reset regardless of whether the e-mail exists; constant response time where possible).
+- [x] CSRF protection: `SameSite=Lax` + required custom header (e.g. `X-Requested-With`) or double-submit token for mutating methods.
 - [ ] Security headers (Helmet / Caddy): CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`.
-- [ ] Input validation everywhere (DTO/Zod), no raw SQL built by concatenation.
-- [ ] Secrets only from env / Docker secrets; `.env` in `.gitignore`.
-- [ ] Audit: logins (successful/failed), role/grant/structure changes, password resets.
+- [x] Input validation everywhere (DTO/Zod), no raw SQL built by concatenation.
+- [x] Secrets only from env / Docker secrets; `.env` in `.gitignore`.
+- [x] Audit: logins (successful/failed), role/grant/structure changes, password resets. (Grants are audited when they arrive in Phase 4.)
 - [ ] Future hooks: MFA (TOTP) – field and `SecondFactorProvider` interface; OIDC/SSO – `AuthProvider` interface.
-- [ ] Seed the first `SUPER_ADMIN` from `SEED_SUPERADMIN_EMAIL` / `SEED_SUPERADMIN_PASSWORD` (with `must_change_password=true`). The seed is idempotent.
+- [x] Seed the first `SUPER_ADMIN` from `SEED_SUPERADMIN_EMAIL` / `SEED_SUPERADMIN_PASSWORD` (with `must_change_password=true`). The seed is idempotent.
 
 ---
 
@@ -392,11 +392,11 @@ Each phase ends with: a working `docker compose up`, green tests, a commit (Conv
 - **Acceptance:** e2e tests of CRUD and integrity rules; Swagger describes all endpoints; all exported symbols have English doc comments.
 
 ### Phase 2 – Users and login (backend)
-- [ ] `users` module (incl. `locale`, `timezone`) + `SUPER_ADMIN` seed.
-- [ ] `auth` module: login, refresh with rotation, logout, password reset, invitations, password change, account lockout, rate limiting.
-- [ ] E-mail sending (`MailService` abstraction, Mailpit in dev) with **localized templates** (`en`, `pl`) rendered in the recipient's locale.
-- [ ] Stable error codes for all auth failures.
-- [ ] `/me`, `/me/sessions`.
+- [x] `users` module (incl. `locale`, `timezone`) + `SUPER_ADMIN` seed.
+- [x] `auth` module: login, refresh with rotation, logout, password reset, invitations, password change, account lockout, rate limiting.
+- [x] E-mail sending (`MailService` abstraction, Mailpit in dev) with **localized templates** (`en`, `pl`) rendered in the recipient's locale.
+- [x] Stable error codes for all auth failures.
+- [x] `/me`, `/me/sessions`.
 - **Acceptance:** tests of happy paths and attacks (refresh-token reuse, brute force, expired tokens); login audit; e-mail language test.
 
 ### Phase 3 – Authorization and scopes (backend)
@@ -523,3 +523,15 @@ _(Claude Code fills this in as it goes: date – decision – rationale.)_
 - 2026-12-02 – **E2E tests use a separate `<db>_test` database** (created and migrated by Vitest global setup, truncated between tests, files run sequentially); the dev database is never touched.
 - 2026-12-02 – **Migrations in production** run as a one-off `migrate` service from the API image before the API starts.
 - 2026-12-02 – **Section 15 answered by the project owner** (Q1–Q7, Q11; all plan defaults confirmed): HUB = grouping of facilities; single organization in the UI on a multi-org model; ADMIN cannot create structure or grant ADMIN; department membership optional; SUPER_ADMIN reaches subsystem data only through grants; accounts by invitation only; MFA/SSO deferred with a seam in the auth code; `en` default + `pl`, unit names untranslated. Q8–Q10 (branding, retention, VPS) stay open until Phase 7.
+- 2026-12-02 – **Phase 2 completed.** Security headers (§8) stay with Phase 7 (Caddy); MFA/SSO seams are documented in docs/ideas.md rather than built as empty interfaces (owner deferred MFA/SSO).
+- 2026-12-02 – **Session cookies**: `access_token` = HS256 JWT (`iss` portal-api, `aud` portal, `sub` user, `sid` session family), 15 min, `Path=/`; `refresh_token` = opaque 256-bit random value stored as SHA-256, `Path=/api/v1/auth`, 14 days sliding. Both `HttpOnly; SameSite=Lax`, `Secure` in production. The JWT is never trusted alone: every request loads the live session family and user, so logout, disable and password changes take effect immediately (one indexed query; Redis caching is an idea).
+- 2026-12-02 – **Refresh rotation**: one `sessions` row per refresh token, grouped by `family_id`; rotation atomically claims the row (`UPDATE … WHERE revoked_at IS NULL`), so two concurrent refreshes cannot both win. Presenting a rotated token revokes the whole family (`REUSE_DETECTED`, audited, 401 `AUTH_REFRESH_REUSED`). No grace period for concurrent tabs yet (docs/ideas.md).
+- 2026-12-02 – **Lockout and rate limits in Redis**: per-IP login limit (default 20 / 15 min, 429 `RATE_LIMITED`) and a per-e-mail failure counter (default 5 / 15 min) kept for unknown addresses too, so lockout cannot reveal which accounts exist. Reaching it sets `LOCKED` + `locked_until`, mails the owner and answers 423 `AUTH_ACCOUNT_LOCKED` (with `Retry-After`) even for the right password. A lock does not end existing sessions (otherwise anyone could sign a user out). argon2id runs against a dummy hash for unknown users; `DISABLED` is revealed only after the correct password.
+- 2026-12-02 – **CSRF**: `SameSite=Lax` plus a required `X-Requested-With` header on mutating methods (`CsrfGuard`, 403 `CSRF_HEADER_MISSING`). Guard order: CSRF → `JwtAuthGuard` (deny by default, `@Public()` opt-out) → temporary `RolePolicyGuard`.
+- 2026-12-02 – **Temporary `RolePolicyGuard`** replaces `PreAuthGuard` until Phase 3's `AccessService`: `@Public()` routes open, `@SignedIn()` routes for any signed-in user, everything else SUPER_ADMIN only. Memberships and `admin_scopes` are Phase 3 work.
+- 2026-12-02 – **Links carry the token in the URL fragment** (`/reset-password#token=…`), so it never reaches server logs or `Referer` headers. Reset links live 60 min, invitations 7 days, both single-use and stored hashed; issuing a new link invalidates older ones. Forgot-password always answers 202 and caps mails at 3 per address per window.
+- 2026-12-02 – **Password policy**: 12–128 characters, rejected if among the ~49k most common passwords (`@zxcvbn-ts/language-common` list), if it contains the e-mail's local part, or equals the current one (422 `AUTH_PASSWORD_TOO_WEAK` with `details.reasons`). argon2id via `@node-rs/argon2` (prebuilt, no install scripts, OWASP defaults). A reset unlocks the account and ends all sessions; a change keeps the current session and ends the others.
+- 2026-12-02 – **`invitations.user_id`** added to the planned table: the account is created as `INVITED` up front (so admins see pending people), the invitation only sets its password. **`users.organization_id` is nullable** for SUPER_ADMIN only (enforced in the service).
+- 2026-12-02 – **Mail after commit**: invitation mail is sent after the user row is committed; a failure answers 503 with `details.userId` and the admin re-sends with `POST /users/:id/invite`. Anti-enumeration mails (reset, lockout) are fire-and-forget. Templates are ICU catalogs in `apps/api/src/i18n/<locale>/mail.json`, locale = user → organization → `DEFAULT_LOCALE`; one shared layout, all interpolated values HTML-escaped. `nodemailer` behind a `MailTransport` interface.
+- 2026-12-02 – **Last active SUPER_ADMIN is protected** (demote/disable refused, all Super Admin rows locked `FOR UPDATE`); administrators cannot change their own role or disable themselves. Production seeds the first Super Admin in the `migrate` service after `migrate deploy` (idempotent, `must_change_password`).
+- 2026-12-02 – **Fastify body parsing**: the app is created with `bodyParser: false` and `configureApp()` registers a JSON parser that treats an empty body as "no body" (browsers send `Content-Type: application/json` with an empty `POST /auth/refresh`) and otherwise delegates to Fastify's parser (prototype-poisoning protection kept).

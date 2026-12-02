@@ -19,6 +19,24 @@ export const AuditAction = {
   HUB_UPDATED: 'hub.updated',
   HUB_DELETED: 'hub.deleted',
   HUB_FACILITIES_REPLACED: 'hub.facilities_replaced',
+
+  AUTH_LOGIN_SUCCEEDED: 'auth.login_succeeded',
+  AUTH_LOGIN_FAILED: 'auth.login_failed',
+  AUTH_ACCOUNT_LOCKED: 'auth.account_locked',
+  AUTH_LOGOUT: 'auth.logout',
+  AUTH_LOGOUT_ALL: 'auth.logout_all',
+  AUTH_REFRESH_REUSE_DETECTED: 'auth.refresh_reuse_detected',
+  AUTH_PASSWORD_CHANGED: 'auth.password_changed',
+  AUTH_PASSWORD_RESET_REQUESTED: 'auth.password_reset_requested',
+  AUTH_PASSWORD_RESET_COMPLETED: 'auth.password_reset_completed',
+  AUTH_INVITATION_ACCEPTED: 'auth.invitation_accepted',
+  AUTH_SESSION_REVOKED: 'auth.session_revoked',
+  USER_CREATED: 'user.created',
+  USER_UPDATED: 'user.updated',
+  USER_DISABLED: 'user.disabled',
+  USER_ENABLED: 'user.enabled',
+  USER_INVITED: 'user.invited',
+  USER_PROFILE_UPDATED: 'user.profile_updated',
 } as const;
 
 /** One of the {@link AuditAction} values. */

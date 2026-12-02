@@ -9,7 +9,9 @@ plan.md, add to its Decision log, commit (Conventional Commits), report.
 
 - Phase 0 (repo foundation, Docker, i18n skeleton, CI) – done.
 - Phase 1 (Prisma schema, `org` module, integrity rules, audit, Swagger, e2e) – done.
-- Next: Phase 2 (users and login). Replace the temporary `PreAuthGuard` with JWT auth.
+- Phase 2 (users, auth, sessions, localized mail, `/me`) – done.
+- Next: Phase 3 (authorization and scopes): `AccessService`, `admin_scopes`, replace the
+  temporary `RolePolicyGuard`.
 - plan.md §15 answered (2026-12-02): HUB = facility group; one org in UI; ADMIN cannot create
   structure or grant ADMIN; department membership optional; SUPER_ADMIN sees subsystem data
   only via grants; invitation-only accounts; no MFA/SSO in Module 0; `en` default + `pl`.
@@ -44,8 +46,11 @@ http://localhost:8025, Postgres `127.0.0.1:15432`.
 apps/api/            NestJS 12 (ESM) + Fastify. src/main.ts, app.module.ts (global pipe/filter/interceptor/guard),
                      app.setup.ts (prefix/versioning, shared with e2e tests), swagger.ts, config/ (Zod env),
                      health/, prisma/ + redis/ (global clients), common/ (AppException + error filter, Zod DTOs +
-                     pipe, request context, @Public + temporary PreAuthGuard, Swagger error decorator),
-                     core/audit/, core/org/ (services hold integrity rules; org-integrity.ts helpers),
+                     pipe, request context, auth/ decorators + CsrfGuard + temporary RolePolicyGuard, rate-limit/,
+                     Swagger error decorator), core/audit/, core/org/ (integrity rules; org-integrity.ts),
+                     core/auth/ (JwtAuthGuard, tokens, sessions, links, AuthService, /me), core/users/,
+                     core/mail/ (MailService + SMTP transport), i18n/ (API catalogs: <locale>/mail.json),
+                     cli/ (prod Super Admin seed),
                      generated/ (Prisma client, git-ignored). prisma/: schema.prisma, migrations/, seed.ts.
                      Tests: src/**/*.spec.ts (unit), test/**/*.e2e-spec.ts (test/support: app, fixtures, test DB).
 apps/web/            Next.js 16 App Router (webpack bundler). messages/<locale>/<ns>.json, src/i18n/
@@ -125,8 +130,27 @@ docker-compose*.yml  base + dev override + prod override.
   the api service. Prisma 7's `migrate reset` does not seed – `make db-reset` seeds explicitly.
 - e2e tests use the `<db>_test` database (auto-created + migrated); the dev stack's Postgres
   and Redis must be running (`make up`).
+- The API is created with `bodyParser: false`; `configureApp()` (async) registers the JSON
+  parser and cookies. New entry points/tests must do the same or Fastify throws
+  `FST_ERR_CTP_ALREADY_PRESENT`.
+- Prisma `orderBy` with `nulls: 'first'|'last'` only works on nullable columns (500 otherwise).
 - `pnpm deploy` in the API image runs with `--ignore-scripts` (postinstall `prisma generate`
   fails outside the workspace; the client is already compiled into `dist/`).
+
+## Auth model (Phase 2)
+
+- Global guards in order: `CsrfGuard` (mutating requests need `X-Requested-With`) ->
+  `JwtAuthGuard` (deny by default; loads the live session + user each request) ->
+  `RolePolicyGuard` (temporary until Phase 3: `@Public()` open, `@SignedIn()` any user,
+  otherwise SUPER_ADMIN). `@AllowPendingPasswordChange()` marks routes usable while
+  `mustChangePassword` is set. `@CurrentUser()` gives the `AuthenticatedUser`.
+- Cookies `access_token` (JWT) and `refresh_token` (opaque, path `/api/v1/auth`); details in
+  the plan.md Decision log. Rate limits via `RateLimiterService` (Redis, keys `rl:*`).
+- Mail: a new template = a section in `apps/api/src/i18n/<locale>/mail.json` for every
+  locale + the `MailTemplate` union. Resolve the recipient locale with `I18nService.resolveLocale`.
+- e2e helpers (`test/support/app.ts`): `resetState`, `createUser`, `signIn`,
+  `signInAsSuperAdmin` (makes `t.http()` an authenticated agent), `t.mail.sent` (captured
+  mail; `failing` simulates outages), `tokenFromMail`. `t.anon()` already sends the CSRF header.
 
 ## How to add a subsystem
 

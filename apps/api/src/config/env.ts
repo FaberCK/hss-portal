@@ -3,6 +3,7 @@ import {
   type Locale,
   SUPPORTED_LOCALES,
   isSupportedLocale,
+  isValidTimeZone,
   parseEnabledLocales,
 } from '@portal/shared';
 import { z } from 'zod';
@@ -32,6 +33,35 @@ const envSchema = z
         message: `must be one of: ${SUPPORTED_LOCALES.join(', ')}`,
       }),
     ENABLED_LOCALES: z.string().optional(),
+    DEFAULT_TIMEZONE: z
+      .string()
+      .default('UTC')
+      .refine(isValidTimeZone, { message: 'must be an IANA time zone' }),
+
+    // Public base URL of the portal, used to build links in e-mails.
+    APP_URL: z.url({ protocol: /^https?$/ }),
+
+    // Auth. The secret has no default: a guessable signing key would let anyone mint
+    // access tokens.
+    JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),
+    JWT_ACCESS_TTL: z
+      .string()
+      .regex(/^\d+[smh]$/, 'must look like 900s, 15m or 1h')
+      .default('15m'),
+    REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(14),
+    COOKIE_DOMAIN: z.string().optional(),
+
+    // Mail.
+    SMTP_HOST: z.string().min(1),
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+    SMTP_USER: z.string().optional(),
+    SMTP_PASS: z.string().optional(),
+    SMTP_FROM: z.string().min(3),
+
+    // Brute-force protection (plan.md section 8).
+    RATE_LIMIT_LOGIN_PER_IP: z.coerce.number().int().min(1).default(20),
+    RATE_LIMIT_LOGIN_PER_ACCOUNT: z.coerce.number().int().min(1).default(5),
+    RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().min(1).default(15),
   })
   .transform((env, ctx) => {
     let enabledLocales: Locale[] = [];
@@ -42,6 +72,15 @@ const envSchema = z
         code: 'custom',
         path: ['ENABLED_LOCALES'],
         message: (error as Error).message,
+      });
+      return z.NEVER;
+    }
+    if (env.NODE_ENV === 'production' && env.JWT_ACCESS_SECRET.startsWith('change-me')) {
+      // The example value from .env.example is public; refuse to run with it.
+      ctx.addIssue({
+        code: 'custom',
+        path: ['JWT_ACCESS_SECRET'],
+        message: 'must be replaced with a random secret in production',
       });
       return z.NEVER;
     }
@@ -60,9 +99,38 @@ const envSchema = z
       logLevel: env.LOG_LEVEL,
       databaseUrl: env.DATABASE_URL,
       redisUrl: env.REDIS_URL,
-      i18n: { defaultLocale, enabledLocales },
+      appUrl: env.APP_URL.replace(/\/+$/, ''),
+      i18n: { defaultLocale, enabledLocales, defaultTimezone: env.DEFAULT_TIMEZONE },
+      auth: {
+        accessSecret: env.JWT_ACCESS_SECRET,
+        accessTtlSeconds: parseDuration(env.JWT_ACCESS_TTL),
+        refreshTtlDays: env.REFRESH_TTL_DAYS,
+        cookieDomain: env.COOKIE_DOMAIN || undefined,
+        // Browsers drop Secure cookies on plain-HTTP origins other than localhost;
+        // production always runs behind HTTPS (Caddy).
+        secureCookies: env.NODE_ENV === 'production',
+      },
+      mail: {
+        host: env.SMTP_HOST,
+        port: env.SMTP_PORT,
+        user: env.SMTP_USER || undefined,
+        pass: env.SMTP_PASS || undefined,
+        from: env.SMTP_FROM,
+      },
+      rateLimit: {
+        loginPerIp: env.RATE_LIMIT_LOGIN_PER_IP,
+        loginPerAccount: env.RATE_LIMIT_LOGIN_PER_ACCOUNT,
+        windowSeconds: env.RATE_LIMIT_WINDOW_MINUTES * 60,
+      },
     };
   });
+
+/** Converts `900s` / `15m` / `1h` (already validated) to seconds. */
+function parseDuration(value: string): number {
+  const amount = Number.parseInt(value, 10);
+  const unit = value.at(-1);
+  return amount * (unit === 'h' ? 3600 : unit === 'm' ? 60 : 1);
+}
 
 /** Validated, typed API configuration derived from the environment. */
 export type AppConfig = z.output<typeof envSchema>;

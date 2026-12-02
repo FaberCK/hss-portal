@@ -1,0 +1,36 @@
+{
+  "common": {
+    "portalName": "Portal",
+    "greeting": "Dzień dobry {firstName},",
+    "linkFallback": "Jeśli przycisk nie działa, skopiuj ten adres do przeglądarki:",
+    "signature": "Zespół serwisu {portalName}",
+    "automated": "To jest wiadomość automatyczna. Prosimy na nią nie odpowiadać."
+  },
+  "invitation": {
+    "subject": "Zaproszenie do serwisu {portalName}",
+    "intro": "{inviterName} utworzył(a) dla Ciebie konto w serwisie {portalName}. Ustaw hasło, aby się zalogować.",
+    "action": "Ustaw hasło",
+    "expiry": "Link jest ważny przez {days, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}}.",
+    "ignore": "Jeśli nie spodziewasz się tego zaproszenia, zignoruj tę wiadomość."
+  },
+  "passwordReset": {
+    "subject": "Resetowanie hasła – {portalName}",
+    "intro": "Otrzymaliśmy prośbę o zresetowanie hasła do Twojego konta.",
+    "action": "Ustaw nowe hasło",
+    "expiry": "Link jest ważny przez {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}} i można go użyć tylko raz.",
+    "ignore": "Jeśli to nie Ty, zignoruj tę wiadomość – Twoje hasło pozostanie bez zmian."
+  },
+  "accountLocked": {
+    "subject": "Konto w serwisie {portalName} zostało tymczasowo zablokowane",
+    "intro": "Konto zostało zablokowane po {attempts, plural, one {# nieudanej próbie} few {# nieudanych próbach} many {# nieudanych próbach} other {# nieudanej próby}} logowania.",
+    "detail": "Możesz spróbować ponownie za {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}} albo od razu odblokować konto, resetując hasło.",
+    "action": "Zresetuj hasło",
+    "ignore": "Jeśli to nie były Twoje próby, zresetuj hasło i poinformuj administratora."
+  },
+  "passwordChanged": {
+    "subject": "Hasło w serwisie {portalName} zostało zmienione",
+    "intro": "Hasło do Twojego konta zostało zmienione {when}. Pozostałe urządzenia zostały wylogowane.",
+    "action": "Zresetuj hasło",
+    "ignore": "Jeśli to nie Ty, natychmiast zresetuj hasło i poinformuj administratora."
+  }
+}

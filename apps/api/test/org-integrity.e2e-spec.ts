@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createTestApp, resetDatabase, type TestApp } from './support/app.js';
+import { createTestApp, resetState, signInAsSuperAdmin, type TestApp } from './support/app.js';
 import { OrgFixtures, V1 } from './support/org-fixtures.js';
 
 const MISSING_ID = '0190a000-0000-7000-8000-000000000000';
@@ -16,7 +16,8 @@ describe('Org integrity rules (e2e)', () => {
     await t.app.close();
   });
   beforeEach(async () => {
-    await resetDatabase(t.prisma);
+    await resetState(t);
+    await signInAsSuperAdmin(t);
     fx = new OrgFixtures(t);
   });
 

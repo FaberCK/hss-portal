@@ -1,7 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildOpenApiDocument } from '../src/swagger.js';
-import { createTestApp, type TestApp } from './support/app.js';
+import { createTestApp, resetState, signInAsSuperAdmin, type TestApp } from './support/app.js';
 import { V1 } from './support/org-fixtures.js';
 
 /** Cross-cutting behaviour: probes, error format, validation, OpenAPI coverage. */
@@ -10,6 +10,8 @@ describe('Platform (e2e)', () => {
 
   beforeAll(async () => {
     t = await createTestApp();
+    await resetState(t);
+    await signInAsSuperAdmin(t);
   });
   afterAll(async () => {
     await t.app.close();
@@ -83,6 +85,26 @@ describe('Platform (e2e)', () => {
         ['get', '/api/health/ready'],
         ['get', '/api/v1/org/tree'],
         ['put', '/api/v1/hubs/{id}/facilities'],
+        ['post', '/api/v1/auth/login'],
+        ['post', '/api/v1/auth/refresh'],
+        ['post', '/api/v1/auth/logout'],
+        ['post', '/api/v1/auth/logout-all'],
+        ['post', '/api/v1/auth/forgot-password'],
+        ['post', '/api/v1/auth/reset-password'],
+        ['post', '/api/v1/auth/accept-invitation'],
+        ['post', '/api/v1/auth/change-password'],
+        ['get', '/api/v1/me'],
+        ['patch', '/api/v1/me'],
+        ['get', '/api/v1/me/sessions'],
+        ['delete', '/api/v1/me/sessions/{id}'],
+        ['get', '/api/v1/users'],
+        ['post', '/api/v1/users'],
+        ['get', '/api/v1/users/{id}'],
+        ['patch', '/api/v1/users/{id}'],
+        ['post', '/api/v1/users/{id}/disable'],
+        ['post', '/api/v1/users/{id}/enable'],
+        ['post', '/api/v1/users/{id}/reset-password'],
+        ['post', '/api/v1/users/{id}/invite'],
       ];
       for (const unit of ['organizations', 'divisions', 'facilities', 'departments', 'hubs']) {
         expected.push(

@@ -50,6 +50,7 @@ model Organization {
   facilities  Facility[]
   departments Department[]
   hubs        Hub[]
+  users       User[]
 
   @@map("organizations")
 }
@@ -170,8 +171,8 @@ model HubFacility {
 /// snapshots, never localized text. The application never updates or deletes rows.
 model AuditLog {
   id          String   @id @default(uuid(7)) @db.Uuid
-  /// User who made the change; null for system actions (seed, jobs) and until
-  /// authentication exists (Phase 2 adds the foreign key to `users`).
+  /// User who made the change; null for system actions (seed, jobs) and anonymous
+  /// requests (e.g. a failed sign-in with an unknown e-mail).
   actorUserId String?  @map("actor_user_id") @db.Uuid
   /// Action code, e.g. `division.updated` (see AuditAction in @portal/shared).
   action      String
@@ -187,8 +188,168 @@ model AuditLog {
   userAgent   String?  @map("user_agent")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  actor User? @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
   @@index([entityType, entityId])
   @@index([actorUserId])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+// ---------------------------------------------------------------------------------
+// Users and authentication (plan.md sections 6.2 and 8)
+// ---------------------------------------------------------------------------------
+
+/// Account lifecycle.
+enum UserStatus {
+  /// Created by an administrator; has no password until the invitation is accepted.
+  INVITED
+  /// Can sign in.
+  ACTIVE
+  /// Switched off by an administrator; cannot sign in, sessions are revoked.
+  DISABLED
+  /// Temporarily locked after too many failed sign-ins (see `locked_until`); unlocks
+  /// automatically when that time passes, through a password reset, or by an administrator.
+  LOCKED
+
+  @@map("user_status")
+}
+
+/// Portal-level role (plan.md section 3). Subsystem permissions are separate grants.
+enum GlobalRole {
+  SUPER_ADMIN
+  ADMIN
+  USER
+
+  @@map("global_role")
+}
+
+/// Why a session (refresh token) stopped being valid.
+enum SessionRevokeReason {
+  /// Replaced by a newer token of the same family during a normal refresh.
+  ROTATED
+  /// The user signed out of this session.
+  LOGOUT
+  /// Signed out everywhere, password changed or reset, or revoked from the session list.
+  USER_REVOKED
+  /// An already rotated token was presented again: the family is assumed stolen.
+  REUSE_DETECTED
+  /// The account was disabled by an administrator.
+  ACCOUNT_DISABLED
+
+  @@map("session_revoke_reason")
+}
+
+/// A person who can sign in to the portal. Soft-deleted, never hard-deleted, so audit
+/// entries keep pointing at an existing row.
+model User {
+  id                 String     @id @default(uuid(7)) @db.Uuid
+  /// Login name; stored trimmed and lower-cased, unique across the portal.
+  email              String     @unique
+  /// argon2id hash; null while the user is INVITED.
+  passwordHash       String?    @map("password_hash")
+  firstName          String     @map("first_name")
+  lastName           String     @map("last_name")
+  phone              String?
+  status             UserStatus @default(INVITED)
+  globalRole         GlobalRole @default(USER) @map("global_role")
+  /// Home organization. Required for ADMIN and USER; may be null for SUPER_ADMIN (the
+  /// first one is seeded before any organization exists).
+  organizationId     String?    @map("organization_id") @db.Uuid
+  /// Preferred UI/e-mail locale; null falls back to the organization default.
+  locale             String?
+  /// Preferred IANA time zone; null falls back to the organization default.
+  timezone           String?
+  /// Forces a password change before anything else (seeded Super Admin).
+  mustChangePassword Boolean    @default(false) @map("must_change_password")
+  /// Failed sign-ins since the last success (informational; the lockout decision uses a
+  /// time-windowed counter in Redis).
+  failedLoginCount   Int        @default(0) @map("failed_login_count")
+  /// End of the current temporary lockout (status LOCKED).
+  lockedUntil        DateTime?  @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt        DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  passwordChangedAt  DateTime?  @map("password_changed_at") @db.Timestamptz(3)
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt          DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  organization        Organization?        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
+  invitations         Invitation[]         @relation("InvitedUser")
+  sentInvitations     Invitation[]         @relation("InvitedBy")
+  auditEntries        AuditLog[]           @relation("AuditActor")
+
+  @@index([organizationId])
+  @@index([status])
+  @@map("users")
+}
+
+/// One refresh token. Every refresh creates a new row in the same family (`family_id`)
+/// and revokes the previous one; presenting a token revoked by rotation again revokes
+/// the whole family (refresh token reuse detection). One family = one signed-in device.
+model Session {
+  id               String               @id @default(uuid(7)) @db.Uuid
+  /// Shared by all rotations of one sign-in; carried in the access token as `sid`.
+  familyId         String               @map("family_id") @db.Uuid
+  userId           String               @map("user_id") @db.Uuid
+  /// SHA-256 of the opaque refresh token; the token itself is never stored.
+  refreshTokenHash String               @unique @map("refresh_token_hash")
+  userAgent        String?              @map("user_agent")
+  ip               String?
+  expiresAt        DateTime             @map("expires_at") @db.Timestamptz(3)
+  revokedAt        DateTime?            @map("revoked_at") @db.Timestamptz(3)
+  revokeReason     SessionRevokeReason? @map("revoke_reason")
+  /// The token this one replaced (null for the first token of a family).
+  rotatedFromId    String?              @unique @map("rotated_from_id") @db.Uuid
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rotatedFrom Session? @relation("SessionRotation", fields: [rotatedFromId], references: [id], onDelete: SetNull)
+  rotatedTo   Session? @relation("SessionRotation")
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("sessions")
+}
+
+/// Single-use password reset link with a short lifetime.
+model PasswordResetToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  /// SHA-256 of the token sent by e-mail.
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+/// Invitation to set a password for an account created by an administrator. Sending a
+/// new invitation revokes the previous ones, so only the newest link works.
+model Invitation {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  /// The INVITED account this invitation activates.
+  userId      String    @map("user_id") @db.Uuid
+  /// Address the invitation was sent to.
+  email       String
+  /// SHA-256 of the token sent by e-mail.
+  tokenHash   String    @unique @map("token_hash")
+  invitedById String?   @map("invited_by") @db.Uuid
+  /// Locale the invitation e-mail was rendered in.
+  locale      String
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  acceptedAt  DateTime? @map("accepted_at") @db.Timestamptz(3)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User  @relation("InvitedUser", fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy User? @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@map("invitations")
 }

@@ -38,8 +38,11 @@ make check                                                     # lint, types, i1
 
 Database: `make migrate` applies migrations, `make seed` loads a demo structure (organization
 `ACME` with two divisions, four facilities, departments and two HUBs), `make db-reset` starts
-over. Management endpoints need no login in development until Phase 2; in production they are
-refused until authentication exists.
+over. The seed also creates the first Super Admin from `SEED_SUPERADMIN_EMAIL` /
+`SEED_SUPERADMIN_PASSWORD` (see `.env`); the first sign-in must change that password. Sign in
+with `POST /api/v1/auth/login` (Swagger at http://localhost:8080/api/docs; mutating requests
+need the header `X-Requested-With: XMLHttpRequest`). Invitations and reset links arrive in
+Mailpit at http://localhost:8025.
 
 Code changes reload automatically. Stop with `make down` (`make clean` also deletes volumes).
 Run `make help` for all commands.

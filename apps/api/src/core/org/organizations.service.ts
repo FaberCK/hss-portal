@@ -118,6 +118,8 @@ export class OrganizationsService {
       assertNoChildren({
         divisions: await tx.division.count({ where: live }),
         hubs: await tx.hub.count({ where: live }),
+        // Users belong to an organization too; deleting it would orphan their accounts.
+        users: await tx.user.count({ where: live }),
       });
 
       const before = await tx.organization.findUniqueOrThrow({ where: { id } });

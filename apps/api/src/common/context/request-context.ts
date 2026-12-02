@@ -10,7 +10,7 @@ import { Observable } from 'rxjs';
 
 /** Who made the current request and from where; recorded with every audit entry. */
 export interface RequestContext {
-  /** Signed-in user; null until authentication exists (Phase 2) or for public routes. */
+  /** Signed-in user (set by JwtAuthGuard); null on public routes. */
   actorUserId: string | null;
   /** Client IP (from X-Forwarded-For, Fastify `trustProxy` is on). */
   ip: string | null;
@@ -46,7 +46,8 @@ export class RequestContextInterceptor implements NestInterceptor {
     const request = context.switchToHttp().getRequest<FastifyRequest>();
     const userAgent = request.headers['user-agent'];
     const requestContext: RequestContext = {
-      actorUserId: null,
+      // Guards run before interceptors, so JwtAuthGuard has already resolved the user.
+      actorUserId: request.user?.id ?? null,
       ip: request.ip ?? null,
       userAgent: typeof userAgent === 'string' ? userAgent.slice(0, MAX_USER_AGENT_LENGTH) : null,
     };

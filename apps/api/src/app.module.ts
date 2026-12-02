@@ -1,14 +1,19 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
-import { PreAuthGuard } from './common/auth/pre-auth.guard.js';
+import { CsrfGuard } from './common/auth/csrf.guard.js';
+import { RolePolicyGuard } from './common/auth/role-policy.guard.js';
 import { RequestContextInterceptor } from './common/context/request-context.js';
 import { ApiExceptionFilter } from './common/errors/api-exception.filter.js';
 import { ZodValidationPipe } from './common/zod/zod-validation.pipe.js';
 import { APP_CONFIG, AppConfigModule } from './config/config.module.js';
 import { type AppConfig } from './config/env.js';
 import { AuditModule } from './core/audit/audit.module.js';
+import { AuthModule } from './core/auth/auth.module.js';
+import { JwtAuthGuard } from './core/auth/jwt-auth.guard.js';
+import { MailModule } from './core/mail/mail.module.js';
 import { OrgModule } from './core/org/org.module.js';
+import { UsersModule } from './core/users/users.module.js';
 import { HealthModule } from './health/health.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RedisModule } from './redis/redis.module.js';
@@ -51,8 +56,11 @@ import { RedisModule } from './redis/redis.module.js';
     PrismaModule,
     RedisModule,
     AuditModule,
+    MailModule,
     HealthModule,
+    AuthModule,
     OrgModule,
+    UsersModule,
   ],
   providers: [
     // Every request body/query/param typed with a Zod DTO is validated here.
@@ -61,8 +69,12 @@ import { RedisModule } from './redis/redis.module.js';
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
     // Actor/IP/User-Agent for audit entries.
     { provide: APP_INTERCEPTOR, useClass: RequestContextInterceptor },
-    // Deny by default: until Phase 2 only @Public() routes are served in production.
-    { provide: APP_GUARD, useClass: PreAuthGuard },
+    // Guards run in this order. CSRF first (cheap, applies to public routes too), then
+    // authentication (deny by default: everything not @Public() needs a session), then
+    // the temporary role policy (SUPER_ADMIN unless @SignedIn(); Phase 3 replaces it).
+    { provide: APP_GUARD, useClass: CsrfGuard },
+    { provide: APP_GUARD, useExisting: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolePolicyGuard },
   ],
 })
 export class AppModule {}

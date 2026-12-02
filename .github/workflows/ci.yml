@@ -61,6 +61,11 @@ jobs:
       NODE_ENV: test
       DATABASE_URL: postgresql://portal:portal@localhost:5432/portal_test?schema=public
       REDIS_URL: redis://localhost:6379/0
+      # Test-only values; mail goes to an in-memory transport in e2e tests.
+      APP_URL: http://localhost:8080
+      JWT_ACCESS_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
+      SMTP_HOST: localhost
+      SMTP_FROM: Portal CI <no-reply@example.invalid>
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4

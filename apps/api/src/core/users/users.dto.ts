@@ -1,0 +1,52 @@
+/**
+ * Nest DTO classes for the auth, profile and user endpoints, generated from the shared Zod
+ * schemas (validation + OpenAPI).
+ */
+import {
+  changePasswordSchema,
+  createUserSchema,
+  forgotPasswordSchema,
+  listUsersQuerySchema,
+  loginSchema,
+  meSchema,
+  paginatedSchema,
+  sessionSchema,
+  setPasswordWithTokenSchema,
+  updateMeSchema,
+  updateUserSchema,
+  userSchema,
+} from '@portal/shared';
+import { z } from 'zod';
+import { createZodDto } from '../../common/zod/zod-dto.js';
+
+/** Body of `POST /auth/login`. */
+export class LoginDto extends createZodDto(loginSchema) {}
+/** Body of `POST /auth/forgot-password`. */
+export class ForgotPasswordDto extends createZodDto(forgotPasswordSchema) {}
+/** Body of `POST /auth/reset-password` and `POST /auth/accept-invitation`. */
+export class SetPasswordWithTokenDto extends createZodDto(setPasswordWithTokenSchema) {}
+/** Body of `POST /auth/change-password`. */
+export class ChangePasswordDto extends createZodDto(changePasswordSchema) {}
+
+/** The signed-in user's profile. */
+export class MeDto extends createZodDto(meSchema, 'output') {}
+/** Body of `PATCH /me`. */
+export class UpdateMeDto extends createZodDto(updateMeSchema) {}
+/** One signed-in device. */
+export class SessionDto extends createZodDto(sessionSchema, 'output') {}
+/** List of signed-in devices. */
+export class SessionListDto extends createZodDto(
+  z.object({ items: z.array(sessionSchema) }),
+  'output',
+) {}
+
+/** Body of `POST /users`. */
+export class CreateUserDto extends createZodDto(createUserSchema) {}
+/** Body of `PATCH /users/:id`. */
+export class UpdateUserDto extends createZodDto(updateUserSchema) {}
+/** Query of `GET /users`. */
+export class ListUsersQueryDto extends createZodDto(listUsersQuerySchema) {}
+/** A user as seen by administrators. */
+export class UserDto extends createZodDto(userSchema, 'output') {}
+/** One page of users. */
+export class UserPageDto extends createZodDto(paginatedSchema(userSchema), 'output') {}

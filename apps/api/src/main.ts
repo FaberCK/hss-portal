@@ -16,10 +16,11 @@ async function bootstrap(): Promise<void> {
     AppModule,
     // The API only ever sits behind Caddy, so the client IP comes from X-Forwarded-For.
     new FastifyAdapter({ trustProxy: true }),
-    { bufferLogs: true },
+    // Body parsing is configured by configureApp() (empty JSON bodies allowed).
+    { bufferLogs: true, bodyParser: false },
   );
   app.useLogger(app.get(Logger));
-  configureApp(app);
+  await configureApp(app);
   if (config.nodeEnv !== 'production') setupSwagger(app);
   app.enableShutdownHooks();
 

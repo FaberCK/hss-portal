@@ -1,0 +1,36 @@
+{
+  "common": {
+    "portalName": "Portal",
+    "greeting": "Hello {firstName},",
+    "linkFallback": "If the button does not work, copy this address into your browser:",
+    "signature": "The {portalName} team",
+    "automated": "This is an automated message. Please do not reply."
+  },
+  "invitation": {
+    "subject": "You have been invited to {portalName}",
+    "intro": "{inviterName} has created an account for you in {portalName}. Set your password to sign in.",
+    "action": "Set your password",
+    "expiry": "The link is valid for {days, plural, one {# day} other {# days}}.",
+    "ignore": "If you did not expect this invitation, you can ignore this e-mail."
+  },
+  "passwordReset": {
+    "subject": "Reset your {portalName} password",
+    "intro": "We received a request to reset the password of your account.",
+    "action": "Choose a new password",
+    "expiry": "The link is valid for {minutes, plural, one {# minute} other {# minutes}} and can be used once.",
+    "ignore": "If you did not ask for this, ignore this e-mail; your password stays unchanged."
+  },
+  "accountLocked": {
+    "subject": "Your {portalName} account is temporarily locked",
+    "intro": "Your account was locked after {attempts, plural, one {# failed sign-in attempt} other {# failed sign-in attempts}}.",
+    "detail": "You can try again in {minutes, plural, one {# minute} other {# minutes}}, or reset your password to unlock the account now.",
+    "action": "Reset your password",
+    "ignore": "If these attempts were not yours, reset your password and inform your administrator."
+  },
+  "passwordChanged": {
+    "subject": "Your {portalName} password was changed",
+    "intro": "The password of your account was changed on {when}. Other devices have been signed out.",
+    "action": "Reset your password",
+    "ignore": "If you did not do this, reset your password immediately and inform your administrator."
+  }
+}

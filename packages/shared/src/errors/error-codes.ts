@@ -39,6 +39,41 @@ export const ErrorCode = {
   ORG_UNIT_HAS_ACTIVE_CHILDREN: 'ORG_UNIT_HAS_ACTIVE_CHILDREN',
   /** A facility assigned to a HUB does not exist, is deleted or belongs to another organization. */
   ORG_HUB_FACILITY_INVALID: 'ORG_HUB_FACILITY_INVALID',
+
+  /**
+   * E-mail or password is wrong, or the account cannot sign in with a password yet.
+   * Deliberately the same for unknown e-mails (no account enumeration).
+   */
+  AUTH_INVALID_CREDENTIALS: 'AUTH_INVALID_CREDENTIALS',
+  /** Too many failed sign-ins; `details.retryAfterSeconds` says when to try again. */
+  AUTH_ACCOUNT_LOCKED: 'AUTH_ACCOUNT_LOCKED',
+  /** Correct credentials, but an administrator disabled the account. */
+  AUTH_ACCOUNT_DISABLED: 'AUTH_ACCOUNT_DISABLED',
+  /** The access token expired; call `POST /auth/refresh` and retry. */
+  AUTH_TOKEN_EXPIRED: 'AUTH_TOKEN_EXPIRED',
+  /** The refresh token is missing, unknown, expired or revoked; sign in again. */
+  AUTH_REFRESH_INVALID: 'AUTH_REFRESH_INVALID',
+  /** A refresh token was used twice; the whole session was revoked as a precaution. */
+  AUTH_REFRESH_REUSED: 'AUTH_REFRESH_REUSED',
+  /** The password reset or invitation link is invalid, expired or already used. */
+  AUTH_LINK_INVALID: 'AUTH_LINK_INVALID',
+  /** The new password violates the policy; `details.reasons` lists why. */
+  AUTH_PASSWORD_TOO_WEAK: 'AUTH_PASSWORD_TOO_WEAK',
+  /** The current password given for a password change is wrong. */
+  AUTH_CURRENT_PASSWORD_INVALID: 'AUTH_CURRENT_PASSWORD_INVALID',
+  /** The user must change the password before using anything else. */
+  AUTH_PASSWORD_CHANGE_REQUIRED: 'AUTH_PASSWORD_CHANGE_REQUIRED',
+  /** A state-changing request lacks the anti-CSRF header `X-Requested-With`. */
+  CSRF_HEADER_MISSING: 'CSRF_HEADER_MISSING',
+
+  /** Another account already uses this e-mail. */
+  USER_EMAIL_TAKEN: 'USER_EMAIL_TAKEN',
+  /** The operation is not possible in the user's current status (see `details.status`). */
+  USER_INVALID_STATUS: 'USER_INVALID_STATUS',
+  /** The operation would leave the portal without an active Super Admin. */
+  USER_LAST_SUPER_ADMIN: 'USER_LAST_SUPER_ADMIN',
+  /** Administrators cannot disable themselves or change their own role. */
+  USER_SELF_MODIFICATION: 'USER_SELF_MODIFICATION',
 } as const;
 
 /** One of the {@link ErrorCode} values. */

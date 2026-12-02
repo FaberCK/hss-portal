@@ -25,3 +25,18 @@ Out of scope for the current plan; collected here instead of being built (plan.m
 - **MFA and SSO** – deferred by the owner (plan.md §15 q7). Module 0 uses e-mail +
   password; keep credential checks behind one service so TOTP MFA (admins first) and
   Microsoft Entra ID / Google sign-in can be added without touching guards.
+- **Refresh grace period** – two browser tabs refreshing at the same moment: the loser sees
+  `AUTH_REFRESH_REUSED` and the family is revoked. A few-second grace window (accept the
+  just-rotated token once, return the successor) would smooth this; the web client in Phase 5
+  should serialize refreshes first.
+- **Cache the per-request session lookup** in Redis (invalidated on revoke/disable) if the
+  one indexed query per request ever shows up in profiles.
+- **Mail queue** – mail is sent inline (503 on invitation failure). A Redis-backed queue
+  (BullMQ) with retries would make delivery independent of SMTP hiccups.
+- **E-mail change** – users cannot change their address yet; needs a confirmation link to
+  the new address and a notice to the old one.
+- **Moving users between organizations** – `organization_id` is fixed after creation.
+- **`i18n:check` for API catalogs** – mail keys are built from template names, so the
+  unused-key scan is off for the `api` catalog; a typed template registry would allow it.
+- **Session list details** – parse User-Agent into "browser on OS" and show an approximate
+  location; today the raw User-Agent and IP are returned.

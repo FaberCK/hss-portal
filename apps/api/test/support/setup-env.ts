@@ -4,3 +4,9 @@ import { testDatabaseUrl } from './test-database.js';
 // (read when AppModule initializes) points at the test database.
 process.env.DATABASE_URL = testDatabaseUrl();
 process.env.LOG_LEVEL = 'silent';
+
+// Rate-limit counters live in Redis; tests use their own logical database (flushed
+// between tests) so they never touch development data.
+const redisUrl = new URL(process.env.REDIS_URL ?? 'redis://redis:6379/0');
+redisUrl.pathname = '/15';
+process.env.REDIS_URL = redisUrl.toString();

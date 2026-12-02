@@ -1,5 +1,6 @@
 /**
- * Demo organizational structure for development (plan.md Phase 1).
+ * Development seed: the first Super Admin (from `SEED_SUPERADMIN_*`, same code as the
+ * production seed) and a demo organizational structure (plan.md Phases 1-2).
  *
  * Idempotent: every unit is upserted by its natural key, so running the seed twice
  * changes nothing. Refuses to run in production, where the structure is entered by a
@@ -8,6 +9,7 @@
  * Run with `make seed` (or `pnpm --filter @portal/api db:seed`).
  */
 import { PrismaPg } from '@prisma/adapter-pg';
+import { ensureSuperAdmin } from '../src/core/users/super-admin.seed.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 
 interface SeedFacility {
@@ -167,6 +169,11 @@ async function main(): Promise<void> {
 
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
   try {
+    const superAdmin = await ensureSuperAdmin(prisma, {
+      email: process.env.SEED_SUPERADMIN_EMAIL,
+      password: process.env.SEED_SUPERADMIN_PASSWORD,
+    });
+    console.log(`Super Admin seed: ${superAdmin}`);
     await seed(prisma);
     console.log('Demo organizational structure is in place (organization ACME).');
   } finally {
