@@ -5,6 +5,7 @@
  * free of runtime dependencies on Node-only or browser-only APIs.
  * @packageDocumentation
  */
+export * from './access/access.schemas.js';
 export * from './audit/audit-actions.js';
 export * from './auth/auth.schemas.js';
 export * from './common/pagination.js';

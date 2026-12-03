@@ -1,16 +1,16 @@
 import { type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { describe, expect, it } from 'vitest';
-import { SIGNED_IN_KEY } from './auth.decorators.js';
+import { ROLES_KEY, SIGNED_IN_KEY } from './auth.decorators.js';
 import { type AuthenticatedUser } from './authenticated-user.js';
 import { CsrfGuard } from './csrf.guard.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
-import { RolePolicyGuard } from './role-policy.guard.js';
+import { RolesGuard } from './roles.guard.js';
 
 /** Builds a minimal HTTP execution context around a fake request. */
 function contextOf(
   request: { method?: string; headers?: Record<string, string>; user?: AuthenticatedUser },
-  metadata: Record<string, boolean> = {},
+  metadata: Record<string, unknown> = {},
 ): ExecutionContext {
   const handler = (): void => undefined;
   for (const [key, value] of Object.entries(metadata)) {
@@ -62,8 +62,8 @@ describe('CsrfGuard', () => {
   });
 });
 
-describe('RolePolicyGuard', () => {
-  const guard = new RolePolicyGuard(new Reflector());
+describe('RolesGuard', () => {
+  const guard = new RolesGuard(new Reflector());
 
   it('public routes are open to everyone', () => {
     expect(guard.canActivate(contextOf({}, { [IS_PUBLIC_KEY]: true }))).toBe(true);
@@ -81,12 +81,23 @@ describe('RolePolicyGuard', () => {
     );
   });
 
-  it('undecorated routes are reserved for Super Admins (deny by default)', () => {
-    expect(guard.canActivate(contextOf({ user: user('SUPER_ADMIN') }))).toBe(true);
-    for (const role of ['USER', 'ADMIN'] as const) {
+  it('@Roles routes accept only the listed roles', () => {
+    const meta = { [ROLES_KEY]: ['SUPER_ADMIN', 'ADMIN'] };
+    expect(guard.canActivate(contextOf({ user: user('SUPER_ADMIN') }, meta))).toBe(true);
+    expect(guard.canActivate(contextOf({ user: user('ADMIN') }, meta))).toBe(true);
+    expect(() => guard.canActivate(contextOf({ user: user('USER') }, meta))).toThrow(
+      expect.objectContaining({ code: 'FORBIDDEN' }),
+    );
+  });
+
+  it('routes without a policy are refused, even for Super Admins (deny by default)', () => {
+    for (const role of ['SUPER_ADMIN', 'ADMIN', 'USER'] as const) {
       expect(() => guard.canActivate(contextOf({ user: user(role) }))).toThrow(
         expect.objectContaining({ code: 'FORBIDDEN' }),
       );
     }
+    expect(() =>
+      guard.canActivate(contextOf({ user: user('SUPER_ADMIN') }, { [ROLES_KEY]: [] })),
+    ).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }));
   });
 });

@@ -10,8 +10,10 @@ plan.md, add to its Decision log, commit (Conventional Commits), report.
 - Phase 0 (repo foundation, Docker, i18n skeleton, CI) – done.
 - Phase 1 (Prisma schema, `org` module, integrity rules, audit, Swagger, e2e) – done.
 - Phase 2 (users, auth, sessions, localized mail, `/me`) – done.
-- Next: Phase 3 (authorization and scopes): `AccessService`, `admin_scopes`, replace the
-  temporary `RolePolicyGuard`.
+- "Facility" was renamed to "Property" everywhere (2026-12-03).
+- Phase 3 (`AccessService`, Admin scopes, memberships, `RolesGuard`/`ScopeGuard`, scope
+  filtering, route-policy test, access matrix) – done.
+- Next: Phase 4 (subsystem registry and grants, `/me/access`).
 - plan.md §15 answered (2026-12-02): HUB = property group; one org in UI; ADMIN cannot create
   structure or grant ADMIN; department membership optional; SUPER_ADMIN sees subsystem data
   only via grants; invitation-only accounts; no MFA/SSO in Module 0; `en` default + `pl`.
@@ -46,9 +48,10 @@ http://localhost:8025, Postgres `127.0.0.1:15432`.
 apps/api/            NestJS 12 (ESM) + Fastify. src/main.ts, app.module.ts (global pipe/filter/interceptor/guard),
                      app.setup.ts (prefix/versioning, shared with e2e tests), swagger.ts, config/ (Zod env),
                      health/, prisma/ + redis/ (global clients), common/ (AppException + error filter, Zod DTOs +
-                     pipe, request context, auth/ decorators + CsrfGuard + temporary RolePolicyGuard, rate-limit/,
+                     pipe, request context, auth/ decorators + CsrfGuard + RolesGuard, rate-limit/,
                      Swagger error decorator), core/audit/, core/org/ (integrity rules; org-integrity.ts),
-                     core/auth/ (JwtAuthGuard, tokens, sessions, links, AuthService, /me), core/users/,
+                     core/access/ (AccessService, ScopeGuard), core/auth/ (JwtAuthGuard, tokens,
+                     sessions, links, AuthService, /me), core/users/ (+ memberships, admin scopes),
                      core/mail/ (MailService + SMTP transport), i18n/ (API catalogs: <locale>/mail.json),
                      cli/ (prod Super Admin seed),
                      generated/ (Prisma client, git-ignored). prisma/: schema.prisma, migrations/, seed.ts.
@@ -126,7 +129,8 @@ docker-compose*.yml  base + dev override + prod override.
 - ESLint is pinned to 9.x because eslint-config-next's React/import/a11y plugins don't support 10.
 - TypeScript is pinned to ~6.0 (typescript-eslint supports < 6.1).
 - Prisma client is generated into `apps/api/src/generated` on `pnpm install` (postinstall);
-  after editing `schema.prisma` run `make migrate-dev NAME=...` (generates too) and restart
+  after editing `schema.prisma` run `make migrate-dev NAME=...` (it runs `prisma generate`
+  afterwards, because Prisma 7's `migrate dev` no longer does) and restart
   the api service. Prisma 7's `migrate reset` does not seed – `make db-reset` seeds explicitly.
 - e2e tests use the `<db>_test` database (auto-created + migrated); the dev stack's Postgres
   and Redis must be running (`make up`).
@@ -137,13 +141,26 @@ docker-compose*.yml  base + dev override + prod override.
 - `pnpm deploy` in the API image runs with `--ignore-scripts` (postinstall `prisma generate`
   fails outside the workspace; the client is already compiled into `dist/`).
 
-## Auth model (Phase 2)
+## Auth and access model
 
 - Global guards in order: `CsrfGuard` (mutating requests need `X-Requested-With`) ->
   `JwtAuthGuard` (deny by default; loads the live session + user each request) ->
-  `RolePolicyGuard` (temporary until Phase 3: `@Public()` open, `@SignedIn()` any user,
-  otherwise SUPER_ADMIN). `@AllowPendingPasswordChange()` marks routes usable while
+  `RolesGuard` -> `ScopeGuard`. `@AllowPendingPasswordChange()` marks routes usable while
   `mustChangePassword` is set. `@CurrentUser()` gives the `AuthenticatedUser`.
+- **Every route needs exactly one policy**: `@Public()`, `@SignedIn()` or `@Roles(...)`
+  (method-level overrides class-level; org controllers default to `@Roles('SUPER_ADMIN')`).
+  No policy = 403 at runtime and a failing `test/route-policy.e2e-spec.ts`.
+- **Routes open to ADMIN that address one entity** (`:id` in the path) must carry
+  `@ManagedScope(entity, 'param:id')` (or `'body:<field>'`, `deny: 'parent'` for a parent
+  in a create body). Out of scope = 404 (like missing); a role that can never do it = 403.
+- **Lists**: services get `scope = await access.scopeOf(user)` and AND
+  `access.<entity>Where(scope)` into the Prisma filter (`{ AND: [filters, scopeWhere] }`),
+  never filter in memory. All permission logic lives in `core/access/access.service.ts`.
+- **Cache**: Admin scopes are cached in Redis under a global generation; any change that
+  can alter a scope (admin scopes, HUB properties, deleting a property/HUB, leaving the
+  ADMIN role) must call `access.invalidate()` after the transaction commits.
+- Users in an Admin's scope = users with a membership in a department of a managed
+  property; Admins write only USER accounts and never change roles.
 - Cookies `access_token` (JWT) and `refresh_token` (opaque, path `/api/v1/auth`); details in
   the plan.md Decision log. Rate limits via `RateLimiterService` (Redis, keys `rl:*`).
 - Mail: a new template = a section in `apps/api/src/i18n/<locale>/mail.json` for every
@@ -151,6 +168,10 @@ docker-compose*.yml  base + dev override + prod override.
 - e2e helpers (`test/support/app.ts`): `resetState`, `createUser`, `signIn`,
   `signInAsSuperAdmin` (makes `t.http()` an authenticated agent), `t.mail.sent` (captured
   mail; `failing` simulates outages), `tokenFromMail`. `t.anon()` already sends the CSRF header.
+  `buildAccessWorld(t)` (`test/support/access-world.ts`) builds two organizations, a
+  property-scoped and a HUB-scoped Admin, and users with memberships. New tables must be
+  added to the `TRUNCATE` in `resetState`. New endpoints: add rows to
+  `test/access-matrix.e2e-spec.ts` and the route list in `platform.e2e-spec.ts`.
 
 ## How to add a subsystem
 

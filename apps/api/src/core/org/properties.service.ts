@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { AuditAction, type Property, type Paginated } from '@portal/shared';
 import { notFound } from '../../common/errors/app.exception.js';
 import { type Prisma } from '../../generated/prisma/client.js';
+import { type AuthenticatedUser } from '../../common/auth/authenticated-user.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { AccessService } from '../access/access.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import {
   type CreatePropertyDto,
@@ -33,11 +35,13 @@ export class PropertiesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly access: AccessService,
   ) {}
 
   /** Lists non-deleted properties, filtered by organization, division or HUB. */
-  async list(query: ListPropertiesQueryDto): Promise<Paginated<Property>> {
-    const where: Prisma.PropertyWhereInput = {
+  async list(query: ListPropertiesQueryDto, user: AuthenticatedUser): Promise<Paginated<Property>> {
+    const scope = await this.access.scopeOf(user);
+    const filters: Prisma.PropertyWhereInput = {
       deletedAt: null,
       organizationId: query.organizationId,
       divisionId: query.divisionId,
@@ -45,6 +49,7 @@ export class PropertiesService {
       ...(query.hubId && { hubs: { some: { hubId: query.hubId } } }),
       ...searchWhere(query.search),
     };
+    const where: Prisma.PropertyWhereInput = { AND: [filters, this.access.propertyWhere(scope)] };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.property.findMany({
         where,
@@ -123,10 +128,11 @@ export class PropertiesService {
   }
 
   /**
-   * Soft-deletes a property without departments. Its HUB memberships are removed in the
-   * same transaction: they are associations, not children, and a deleted property must
-   * not keep widening any HUB-based admin scope. The removed HUB ids are part of the
-   * audit snapshot.
+   * Soft-deletes a property without departments. Its HUB memberships and the Admin
+   * scopes pointing at it are removed in the same transaction: they are associations,
+   * not children, and a deleted property must not keep widening any admin scope. The
+   * removed HUB ids and Admin user ids are part of the audit snapshot; the access cache
+   * is invalidated after the commit.
    */
   async remove(id: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
@@ -140,14 +146,20 @@ export class PropertiesService {
         include: { hubs: { select: { hubId: true } } },
       });
       await tx.hubProperty.deleteMany({ where: { propertyId: id } });
+      const scopes = await tx.adminScope.findMany({
+        where: { scopeType: 'PROPERTY', scopeId: id },
+        select: { id: true, userId: true },
+      });
+      await tx.adminScope.deleteMany({ where: { id: { in: scopes.map((s) => s.id) } } });
       const after = await tx.property.update({ where: { id }, data: { deletedAt: new Date() } });
       await this.audit.record(tx, {
         action: AuditAction.PROPERTY_DELETED,
         entityType: ENTITY,
         entityId: id,
         before: { ...before, hubs: undefined, hubIds: before.hubs.map((h) => h.hubId) },
-        after: { ...after, hubIds: [] },
+        after: { ...after, hubIds: [], removedFromAdmins: scopes.map((s) => s.userId) },
       });
     });
+    await this.access.invalidate();
   }
 }

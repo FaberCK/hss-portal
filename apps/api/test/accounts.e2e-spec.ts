@@ -251,18 +251,16 @@ describe('Accounts (e2e)', () => {
   });
 
   describe('user administration', () => {
-    it('only Super Admins manage users', async () => {
+    it('regular users cannot manage users (Admins: see access-matrix.e2e-spec.ts)', async () => {
       const org = await fx.organization();
-      for (const globalRole of ['USER', 'ADMIN'] as const) {
-        const user = await createUser(t, { globalRole, organizationId: org.id });
-        const agent = await signIn(t, user.email, user.password);
-        const res = await agent.get(`${V1}/users`).expect(403);
-        expect(res.body.code).toBe('FORBIDDEN');
-        await agent
-          .post(`${V1}/users`)
-          .send({ email: 'q@example.test', firstName: 'Q', lastName: 'Q', organizationId: org.id })
-          .expect(403);
-      }
+      const user = await createUser(t, { globalRole: 'USER', organizationId: org.id });
+      const agent = await signIn(t, user.email, user.password);
+      const res = await agent.get(`${V1}/users`).expect(403);
+      expect(res.body.code).toBe('FORBIDDEN');
+      await agent
+        .post(`${V1}/users`)
+        .send({ email: 'q@example.test', firstName: 'Q', lastName: 'Q', organizationId: org.id })
+        .expect(403);
     });
 
     it('validates e-mail uniqueness and organization requirement', async () => {

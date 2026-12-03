@@ -1,4 +1,5 @@
 import { createParamDecorator, type ExecutionContext, SetMetadata } from '@nestjs/common';
+import { type GlobalRole } from '@portal/shared';
 import { type FastifyRequest } from 'fastify';
 import { type AuthenticatedUser } from './authenticated-user.js';
 
@@ -8,10 +9,16 @@ export const SIGNED_IN_KEY = 'portal:signedIn';
 /** Metadata key set by {@link AllowPendingPasswordChange}. */
 export const ALLOW_PENDING_PASSWORD_CHANGE_KEY = 'portal:allowPendingPasswordChange';
 
+/** Metadata key set by {@link Roles}. */
+export const ROLES_KEY = 'portal:roles';
+
+/** Metadata key set by {@link ManagedScope}. */
+export const MANAGED_SCOPE_KEY = 'portal:managedScope';
+
 /**
  * Opens a route to every signed-in user regardless of role (own profile, own sessions,
- * sign-out). Without it, an authenticated route needs SUPER_ADMIN until Phase 3 brings
- * role/scope policies (see `RolePolicyGuard`).
+ * sign-out). One of the three access policies, with {@link Roles} and `@Public()`; a
+ * route without any of them is refused (`RolesGuard`) and fails the route-policy test.
  */
 export const SignedIn = (): MethodDecorator & ClassDecorator => SetMetadata(SIGNED_IN_KEY, true);
 
@@ -37,3 +44,44 @@ export const CurrentUser = createParamDecorator(
     return request.user;
   },
 );
+
+/**
+ * Restricts a route to the given portal roles (`RolesGuard`). Method-level metadata
+ * overrides class-level, so a controller can default to `@Roles('SUPER_ADMIN')` and open
+ * single handlers to ADMINs. Routes open to ADMIN that address one entity must also carry
+ * {@link ManagedScope}, so the Admin's scope is checked.
+ * @param roles Roles allowed to call the route.
+ */
+export const Roles = (...roles: GlobalRole[]): MethodDecorator & ClassDecorator =>
+  SetMetadata(ROLES_KEY, roles);
+
+/** Entities a {@link ManagedScope} can point at (see `AccessService.canManage`). */
+export type ManagedEntity =
+  'ORGANIZATION' | 'DIVISION' | 'PROPERTY' | 'DEPARTMENT' | 'HUB' | 'USER';
+
+/** Options of {@link ManagedScope}. */
+export interface ManagedScopeOptions {
+  /** Kind of entity the id refers to. */
+  entity: ManagedEntity;
+  /** Where the id is: a path parameter (`param:id`) or a body field (`body:propertyId`). */
+  source: `param:${string}` | `body:${string}`;
+  /**
+   * How an out-of-scope id is reported. `entity` (default): 404 as if it did not exist,
+   * so Admins cannot probe for ids outside their scope. `parent`: 422
+   * `ORG_PARENT_NOT_FOUND`, the same answer as for a missing parent in a create request.
+   */
+  deny?: 'entity' | 'parent';
+}
+
+/**
+ * Requires that the caller manages the entity a request addresses (`ScopeGuard`).
+ * GET/HEAD need read access, other methods write access. Super Admins always pass.
+ * @param entity Kind of entity.
+ * @param source Where the id is in the request.
+ * @param deny How a denial is reported (see {@link ManagedScopeOptions.deny}).
+ */
+export const ManagedScope = (
+  entity: ManagedEntity,
+  source: ManagedScopeOptions['source'],
+  deny: ManagedScopeOptions['deny'] = 'entity',
+): MethodDecorator => SetMetadata(MANAGED_SCOPE_KEY, { entity, source, deny });

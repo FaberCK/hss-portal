@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { type OrgTree } from '@portal/shared';
+import { type AuthenticatedUser } from '../../common/auth/authenticated-user.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { AccessService } from '../access/access.service.js';
 
 /** Fields of a tree node. */
 const NODE = { id: true, name: true, code: true, status: true } as const;
-/** Live (non-deleted) rows, alphabetical. */
-const LIVE = { where: { deletedAt: null }, orderBy: { name: 'asc' } } as const;
+/** Alphabetical order of nodes. */
+const BY_NAME = { orderBy: { name: 'asc' } } as const;
 
 /**
  * Builds `GET /org/tree`: Organization → Division → Property → Department, plus each
@@ -14,35 +16,55 @@ const LIVE = { where: { deletedAt: null }, orderBy: { name: 'asc' } } as const;
  * Loaded with one nested query (Prisma batches it into a few SQL statements), which is
  * fine for the expected size (tens of divisions, hundreds of properties). Inactive units
  * are included so administrators can see and re-activate them; deleted ones never are.
- * Phase 3 restricts the result to the caller's scope.
+ *
+ * Scope (plan.md section 7.7): every level is filtered in the query with the
+ * `AccessService` fragments. An Admin gets their organization, the divisions containing
+ * a managed property, the managed properties with all their departments, and the HUBs
+ * assigned to them (with all their properties, which are managed by definition).
  */
 @Injectable()
 export class OrgTreeService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly access: AccessService,
+  ) {}
 
   /**
-   * Returns the structure of all organizations, or of one.
+   * Returns the structure of all organizations visible to the caller, or of one.
    * @param organizationId Optional organization filter.
+   * @param user The signed-in caller.
    */
-  async getTree(organizationId?: string): Promise<OrgTree> {
+  async getTree(organizationId: string | undefined, user: AuthenticatedUser): Promise<OrgTree> {
+    const scope = await this.access.scopeOf(user);
     const organizations = await this.prisma.organization.findMany({
-      where: { deletedAt: null, id: organizationId },
+      where: {
+        AND: [{ deletedAt: null, id: organizationId }, this.access.organizationWhere(scope)],
+      },
       orderBy: { name: 'asc' },
       select: {
         ...NODE,
         divisions: {
-          ...LIVE,
+          ...BY_NAME,
+          where: { AND: [{ deletedAt: null }, this.access.divisionWhere(scope)] },
           select: {
             ...NODE,
             properties: {
-              ...LIVE,
-              select: { ...NODE, departments: { ...LIVE, select: NODE } },
+              ...BY_NAME,
+              where: { AND: [{ deletedAt: null }, this.access.propertyWhere(scope)] },
+              select: {
+                ...NODE,
+                departments: { ...BY_NAME, where: { deletedAt: null }, select: NODE },
+              },
             },
           },
         },
         hubs: {
-          ...LIVE,
-          select: { ...NODE, properties: { select: { propertyId: true } } },
+          ...BY_NAME,
+          where: { AND: [{ deletedAt: null }, this.access.hubWhere(scope)] },
+          select: {
+            ...NODE,
+            properties: { where: { property: { deletedAt: null } }, select: { propertyId: true } },
+          },
         },
       },
     });

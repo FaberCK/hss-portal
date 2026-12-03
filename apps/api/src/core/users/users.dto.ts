@@ -3,7 +3,11 @@
  * schemas (validation + OpenAPI).
  */
 import {
+  adminScopeListSchema,
   changePasswordSchema,
+  membershipListResponseSchema,
+  replaceAdminScopesSchema,
+  replaceMembershipsSchema,
   createUserSchema,
   forgotPasswordSchema,
   listUsersQuerySchema,
@@ -48,5 +52,13 @@ export class UpdateUserDto extends createZodDto(updateUserSchema) {}
 export class ListUsersQueryDto extends createZodDto(listUsersQuerySchema) {}
 /** A user as seen by administrators. */
 export class UserDto extends createZodDto(userSchema, 'output') {}
+/** Body of `PUT /users/:id/memberships`. */
+export class ReplaceMembershipsDto extends createZodDto(replaceMembershipsSchema) {}
+/** A user's memberships. */
+export class MembershipListDto extends createZodDto(membershipListResponseSchema, 'output') {}
+/** Body of `PUT /users/:id/admin-scopes`. */
+export class ReplaceAdminScopesDto extends createZodDto(replaceAdminScopesSchema) {}
+/** An Admin's scopes. */
+export class AdminScopeListDto extends createZodDto(adminScopeListSchema, 'output') {}
 /** One page of users. */
 export class UserPageDto extends createZodDto(paginatedSchema(userSchema), 'output') {}

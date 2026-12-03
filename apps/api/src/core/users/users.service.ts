@@ -14,11 +14,13 @@ import { AppException, conflict, notFound } from '../../common/errors/app.except
 import { RateLimiterService } from '../../common/rate-limit/rate-limiter.service.js';
 import { type Prisma } from '../../generated/prisma/client.js';
 import { PrismaService, type PrismaTx } from '../../prisma/prisma.service.js';
+import { AccessService } from '../access/access.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AccountLinksService } from '../auth/account-links.service.js';
 import { loginFailureKey } from '../auth/auth.service.js';
 import { SessionsService } from '../auth/sessions.service.js';
 import { lockActiveParent, pageArgs } from '../org/org-integrity.js';
+import { MembershipsService } from './memberships.service.js';
 import { toUserDto } from './users.mappers.js';
 
 const ENTITY = 'USER';
@@ -29,8 +31,10 @@ const WITH_ORG_LOCALE = { organization: { select: { defaultLocale: true } } } as
 /**
  * User management by administrators (plan.md sections 6.2 and 10).
  *
- * Phase 2: reachable by SUPER_ADMIN only (temporary `RolePolicyGuard`). Phase 3 adds
- * ADMINs with their scope enforced in these queries.
+ * Who may call what is decided by `RolesGuard`/`ScopeGuard` and `AccessService`: lists
+ * are filtered by the caller's scope in the query; single-user routes are scope-checked
+ * before they get here; Admin-specific limits on create/update (USER accounts only, no
+ * role changes, membership required) come from `AccessService` as well.
  *
  * Invariants protected here:
  *  - accounts are created INVITED and activated by the invitee (plan.md section 15 q6);
@@ -46,11 +50,19 @@ export class UsersService {
     private readonly links: AccountLinksService,
     private readonly sessions: SessionsService,
     private readonly rateLimiter: RateLimiterService,
+    private readonly access: AccessService,
+    private readonly memberships: MembershipsService,
   ) {}
 
-  /** Lists non-deleted users with filters and search (name or e-mail). */
-  async list(query: ListUsersQuery): Promise<Paginated<User>> {
-    const where: Prisma.UserWhereInput = {
+  /**
+   * Lists non-deleted users with filters and search (name or e-mail), restricted to the
+   * caller's scope.
+   * @param query Parsed list query.
+   * @param actor The signed-in caller.
+   */
+  async list(query: ListUsersQuery, actor: AuthenticatedUser): Promise<Paginated<User>> {
+    const scope = await this.access.scopeOf(actor);
+    const filters: Prisma.UserWhereInput = {
       deletedAt: null,
       status: query.status,
       globalRole: query.globalRole,
@@ -65,6 +77,7 @@ export class UsersService {
           }
         : {}),
     };
+    const where: Prisma.UserWhereInput = { AND: [filters, this.access.userWhere(scope)] };
     // `nulls` is only valid on nullable columns (Prisma rejects it elsewhere at runtime).
     const primary: Prisma.UserOrderByWithRelationInput[] =
       query.sort === 'lastName'
@@ -94,6 +107,8 @@ export class UsersService {
    * @param actor Administrator creating the account.
    */
   async create(input: CreateUserInput, actor: AuthenticatedUser): Promise<User> {
+    this.access.assertMayCreateUser(actor, input);
+    const scope = await this.access.scopeOf(actor);
     const created = await this.prisma.$transaction(async (tx) => {
       if (input.organizationId) {
         await lockActiveParent(tx, 'organizations', input.organizationId, 'Organization');
@@ -125,6 +140,10 @@ export class UsersService {
         entityId: row.id,
         after: toUserDto(row),
       });
+      if (input.memberships?.length) {
+        // Same transaction: an Admin's new user is never visible without its membership.
+        await this.memberships.replaceInTx(tx, row.id, input.memberships, scope);
+      }
       return row;
     });
 
@@ -139,7 +158,9 @@ export class UsersService {
    * @param actor Administrator making the change.
    */
   async update(id: string, input: UpdateUserInput, actor: AuthenticatedUser): Promise<User> {
-    return this.prisma.$transaction(async (tx) => {
+    this.access.assertMayUpdateUser(actor, input);
+    let scopesChanged = false;
+    const updated = await this.prisma.$transaction(async (tx) => {
       const before = await this.lockUser(tx, id);
       const roleChanges = input.globalRole !== undefined && input.globalRole !== before.globalRole;
       if (roleChanges) {
@@ -161,15 +182,27 @@ export class UsersService {
         if (before.globalRole === 'SUPER_ADMIN') await this.assertNotLastSuperAdmin(tx, id);
       }
       const after = await tx.user.update({ where: { id }, data: input });
+      // Scopes belong to the ADMIN role: leaving it removes them, so a later promotion
+      // starts from an empty scope instead of reviving an old one.
+      let removedScopes = 0;
+      if (roleChanges && before.globalRole === 'ADMIN') {
+        removedScopes = (await tx.adminScope.deleteMany({ where: { userId: id } })).count;
+      }
+      scopesChanged = roleChanges;
       await this.audit.record(tx, {
         action: AuditAction.USER_UPDATED,
         entityType: ENTITY,
         entityId: id,
         before: toUserDto(before),
-        after: toUserDto(after),
+        after: {
+          ...toUserDto(after),
+          ...(removedScopes > 0 && { removedAdminScopes: removedScopes }),
+        },
       });
       return toUserDto(after);
     });
+    if (scopesChanged) await this.access.invalidate();
+    return updated;
   }
 
   /**

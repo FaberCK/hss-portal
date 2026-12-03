@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { AuditAction, type Division, type Paginated } from '@portal/shared';
 import { notFound } from '../../common/errors/app.exception.js';
 import { type Prisma } from '../../generated/prisma/client.js';
+import { type AuthenticatedUser } from '../../common/auth/authenticated-user.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { AccessService } from '../access/access.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import {
   type CreateDivisionDto,
@@ -29,16 +31,19 @@ export class DivisionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly access: AccessService,
   ) {}
 
   /** Lists non-deleted divisions, optionally of one organization. */
-  async list(query: ListDivisionsQueryDto): Promise<Paginated<Division>> {
-    const where: Prisma.DivisionWhereInput = {
+  async list(query: ListDivisionsQueryDto, user: AuthenticatedUser): Promise<Paginated<Division>> {
+    const scope = await this.access.scopeOf(user);
+    const filters: Prisma.DivisionWhereInput = {
       deletedAt: null,
       organizationId: query.organizationId,
       status: query.status,
       ...searchWhere(query.search),
     };
+    const where: Prisma.DivisionWhereInput = { AND: [filters, this.access.divisionWhere(scope)] };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.division.findMany({
         where,

@@ -74,6 +74,19 @@ export const ErrorCode = {
   USER_LAST_SUPER_ADMIN: 'USER_LAST_SUPER_ADMIN',
   /** Administrators cannot disable themselves or change their own role. */
   USER_SELF_MODIFICATION: 'USER_SELF_MODIFICATION',
+  /** Admin scopes can only be set on ADMIN accounts. */
+  USER_NOT_ADMIN: 'USER_NOT_ADMIN',
+  /**
+   * Some departments of a membership request cannot be used: missing, deleted, outside
+   * the user's organization or the caller's scope, or newly added while inactive
+   * (`details.departmentIds`).
+   */
+  USER_MEMBERSHIP_INVALID: 'USER_MEMBERSHIP_INVALID',
+  /**
+   * Some units of an Admin scope request cannot be used: missing, deleted, outside the
+   * Admin's organization, or newly added while inactive (`details.scopes`).
+   */
+  ADMIN_SCOPE_INVALID: 'ADMIN_SCOPE_INVALID',
 } as const;
 
 /** One of the {@link ErrorCode} values. */

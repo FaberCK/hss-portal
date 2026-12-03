@@ -40,6 +40,48 @@ export const preferredLocaleSchema = z.enum(SUPPORTED_LOCALES).nullable();
 /** Preferred time zone; null means "use the organization default". */
 export const preferredTimeZoneSchema = timeZoneSchema.nullable();
 
+/** One department membership in a request. */
+export const membershipInputSchema = z.object({
+  departmentId: idSchema,
+  isPrimary: z.boolean().default(false),
+  position: z.string().trim().max(200).nullable().optional(),
+});
+/** One department membership in a request. */
+export type MembershipInput = z.infer<typeof membershipInputSchema>;
+
+/** A list of memberships: unique departments, at most one primary. */
+const membershipListSchema = z
+  .array(membershipInputSchema)
+  .max(100)
+  .refine(
+    (items) => new Set(items.map((m) => m.departmentId)).size === items.length,
+    'department ids must be unique',
+  )
+  .refine((items) => items.filter((m) => m.isPrimary).length <= 1, 'at most one primary');
+
+/**
+ * Body of `PUT /users/:id/memberships`: the complete new set of the memberships the
+ * caller can see (an ADMIN sees only those in their properties; the others are kept).
+ */
+export const replaceMembershipsSchema = z.object({ memberships: membershipListSchema });
+/** Body of `PUT /users/:id/memberships`. */
+export type ReplaceMembershipsInput = z.infer<typeof replaceMembershipsSchema>;
+
+/** A membership as returned by the API. */
+export const membershipSchema = z.object({
+  departmentId: idSchema,
+  propertyId: idSchema,
+  isPrimary: z.boolean(),
+  position: z.string().nullable(),
+});
+/** A membership as returned by the API. */
+export type Membership = z.infer<typeof membershipSchema>;
+
+/** Response of `GET`/`PUT /users/:id/memberships`. */
+export const membershipListResponseSchema = z.object({ items: z.array(membershipSchema) });
+/** Response of `GET`/`PUT /users/:id/memberships`. */
+export type MembershipList = z.infer<typeof membershipListResponseSchema>;
+
 /** Body of `POST /users`: creates an INVITED account and e-mails an invitation. */
 export const createUserSchema = z
   .object({
@@ -51,6 +93,8 @@ export const createUserSchema = z
     organizationId: idSchema.nullable().optional(),
     locale: preferredLocaleSchema.optional(),
     timezone: preferredTimeZoneSchema.optional(),
+    /** Initial memberships; an ADMIN must give at least one in their scope. */
+    memberships: membershipListSchema.optional(),
   })
   .superRefine((value, ctx) => {
     // Only a Super Admin may exist outside an organization (plan.md section 6.2).

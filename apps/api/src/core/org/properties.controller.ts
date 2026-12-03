@@ -18,6 +18,8 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { type Property, type Paginated } from '@portal/shared';
+import { CurrentUser, ManagedScope, Roles } from '../../common/auth/auth.decorators.js';
+import { type AuthenticatedUser } from '../../common/auth/authenticated-user.js';
 import { ApiErrors } from '../../common/swagger/api-errors.decorator.js';
 import { PropertiesService } from './properties.service.js';
 import {
@@ -29,23 +31,30 @@ import {
   UpdatePropertyDto,
 } from './org.dto.js';
 
-/** CRUD of properties (SUPER_ADMIN write; ADMIN read + edit own from Phase 3). */
+/** CRUD of properties (SUPER_ADMIN write; ADMIN reads and edits name/address of own). */
 @ApiTags('properties')
-@ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED)
+@ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN)
+@Roles('SUPER_ADMIN')
 @Controller('properties')
 export class PropertiesController {
   constructor(private readonly properties: PropertiesService) {}
 
   /** Lists properties. */
   @Get()
+  @Roles('SUPER_ADMIN', 'ADMIN')
   @ApiOperation({ summary: 'List properties' })
   @ApiOkResponse({ type: PropertyPageDto })
-  list(@Query() query: ListPropertiesQueryDto): Promise<Paginated<Property>> {
-    return this.properties.list(query);
+  list(
+    @Query() query: ListPropertiesQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<Paginated<Property>> {
+    return this.properties.list(query, user);
   }
 
   /** Returns one property. */
   @Get(':id')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  @ManagedScope('PROPERTY', 'param:id')
   @ApiOperation({ summary: 'Get a property' })
   @ApiOkResponse({ type: PropertyDto })
   @ApiErrors(HttpStatus.NOT_FOUND)
@@ -67,10 +76,12 @@ export class PropertiesController {
 
   /** Updates a property. */
   @Patch(':id')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  @ManagedScope('PROPERTY', 'param:id')
   @ApiOperation({
     summary: 'Update a property',
     description:
-      'Conflicts: ORG_CODE_TAKEN, ORG_UNIT_HAS_ACTIVE_CHILDREN (deactivation), ORG_PARENT_INACTIVE (activation).',
+      'Admins may change name and address of their properties (other fields: 403). Conflicts: ORG_CODE_TAKEN, ORG_UNIT_HAS_ACTIVE_CHILDREN (deactivation), ORG_PARENT_INACTIVE (activation).',
   })
   @ApiOkResponse({ type: PropertyDto })
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
@@ -84,7 +95,7 @@ export class PropertiesController {
   @ApiOperation({
     summary: 'Delete a property (soft)',
     description:
-      'Conflict: ORG_UNIT_HAS_CHILDREN while departments exist. Removes the property from its HUBs.',
+      'Conflict: ORG_UNIT_HAS_CHILDREN while departments exist. Removes the property from its HUBs and from Admin scopes.',
   })
   @ApiNoContentResponse()
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)

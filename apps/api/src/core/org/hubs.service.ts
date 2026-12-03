@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { AuditAction, ErrorCode, type Hub, type Paginated } from '@portal/shared';
 import { notFound, unprocessable } from '../../common/errors/app.exception.js';
 import { type Prisma } from '../../generated/prisma/client.js';
+import { type AuthenticatedUser } from '../../common/auth/authenticated-user.js';
 import { PrismaService, type PrismaTx } from '../../prisma/prisma.service.js';
+import { AccessService } from '../access/access.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import {
   type CreateHubDto,
@@ -35,16 +37,19 @@ export class HubsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly access: AccessService,
   ) {}
 
   /** Lists non-deleted HUBs, optionally of one organization. */
-  async list(query: ListHubsQueryDto): Promise<Paginated<Hub>> {
-    const where: Prisma.HubWhereInput = {
+  async list(query: ListHubsQueryDto, user: AuthenticatedUser): Promise<Paginated<Hub>> {
+    const scope = await this.access.scopeOf(user);
+    const filters: Prisma.HubWhereInput = {
       deletedAt: null,
       organizationId: query.organizationId,
       status: query.status,
       ...searchWhere(query.search),
     };
+    const where: Prisma.HubWhereInput = { AND: [filters, this.access.hubWhere(scope)] };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.hub.findMany({
         where,
@@ -125,7 +130,8 @@ export class HubsService {
    * HUB may stay, so deactivating a property does not force editing its HUBs.
    */
   async replaceProperties(id: string, input: ReplaceHubPropertiesDto): Promise<Hub> {
-    return this.prisma.$transaction(async (tx) => {
+    // HUB membership defines HUB-based Admin scopes: refresh the access cache afterwards.
+    const hub = await this.prisma.$transaction(async (tx) => {
       await lockExistingUnit(tx, 'hubs', id, 'Hub');
       const before = await tx.hub.findUniqueOrThrow({ where: { id }, include: WITH_PROPERTY_IDS });
       const currentIds = new Set(before.properties.map((link) => link.propertyId));
@@ -161,14 +167,21 @@ export class HubsService {
       }
       return toHubDto(after);
     });
+    await this.access.invalidate();
+    return hub;
   }
 
-  /** Soft-deletes a HUB and dissolves its property memberships. */
+  /** Soft-deletes a HUB, dissolves its property memberships and the Admin scopes on it. */
   async remove(id: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await lockExistingUnit(tx, 'hubs', id, 'Hub');
       const before = await tx.hub.findUniqueOrThrow({ where: { id }, include: WITH_PROPERTY_IDS });
       await tx.hubProperty.deleteMany({ where: { hubId: id } });
+      const scopes = await tx.adminScope.findMany({
+        where: { scopeType: 'HUB', scopeId: id },
+        select: { id: true, userId: true },
+      });
+      await tx.adminScope.deleteMany({ where: { id: { in: scopes.map((s) => s.id) } } });
       const after = await tx.hub.update({
         where: { id },
         data: { deletedAt: new Date() },
@@ -179,9 +192,14 @@ export class HubsService {
         entityType: ENTITY,
         entityId: id,
         before: toHubDto(before),
-        after: { ...toHubDto(after), deletedAt: after.deletedAt },
+        after: {
+          ...toHubDto(after),
+          deletedAt: after.deletedAt,
+          removedFromAdmins: scopes.map((s) => s.userId),
+        },
       });
     });
+    await this.access.invalidate();
   }
 
   private async assertPropertiesAssignable(

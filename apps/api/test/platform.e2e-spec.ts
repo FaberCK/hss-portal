@@ -105,6 +105,10 @@ describe('Platform (e2e)', () => {
         ['post', '/api/v1/users/{id}/enable'],
         ['post', '/api/v1/users/{id}/reset-password'],
         ['post', '/api/v1/users/{id}/invite'],
+        ['get', '/api/v1/users/{id}/memberships'],
+        ['put', '/api/v1/users/{id}/memberships'],
+        ['get', '/api/v1/users/{id}/admin-scopes'],
+        ['put', '/api/v1/users/{id}/admin-scopes'],
       ];
       for (const unit of ['organizations', 'divisions', 'properties', 'departments', 'hubs']) {
         expected.push(

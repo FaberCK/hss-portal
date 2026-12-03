@@ -37,6 +37,8 @@ export const AuditAction = {
   USER_ENABLED: 'user.enabled',
   USER_INVITED: 'user.invited',
   USER_PROFILE_UPDATED: 'user.profile_updated',
+  USER_MEMBERSHIPS_REPLACED: 'user.memberships_replaced',
+  USER_ADMIN_SCOPES_REPLACED: 'user.admin_scopes_replaced',
 } as const;
 
 /** One of the {@link AuditAction} values. */

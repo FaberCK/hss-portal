@@ -87,6 +87,7 @@ migrate: ## Apply pending database migrations (stack must be up)
 .PHONY: migrate-dev
 migrate-dev: ## Create a migration from schema changes: make migrate-dev NAME=add_x
 	$(RUN) pnpm --filter @portal/api exec prisma migrate dev --name $(NAME)
+	$(RUN) pnpm --filter @portal/api exec prisma generate
 
 .PHONY: seed
 seed: ## Seed the demo organizational structure (idempotent, dev only)

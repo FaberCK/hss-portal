@@ -2,12 +2,14 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import { CsrfGuard } from './common/auth/csrf.guard.js';
-import { RolePolicyGuard } from './common/auth/role-policy.guard.js';
+import { RolesGuard } from './common/auth/roles.guard.js';
 import { RequestContextInterceptor } from './common/context/request-context.js';
 import { ApiExceptionFilter } from './common/errors/api-exception.filter.js';
 import { ZodValidationPipe } from './common/zod/zod-validation.pipe.js';
 import { APP_CONFIG, AppConfigModule } from './config/config.module.js';
 import { type AppConfig } from './config/env.js';
+import { AccessModule } from './core/access/access.module.js';
+import { ScopeGuard } from './core/access/scope.guard.js';
 import { AuditModule } from './core/audit/audit.module.js';
 import { AuthModule } from './core/auth/auth.module.js';
 import { JwtAuthGuard } from './core/auth/jwt-auth.guard.js';
@@ -56,6 +58,7 @@ import { RedisModule } from './redis/redis.module.js';
     PrismaModule,
     RedisModule,
     AuditModule,
+    AccessModule,
     MailModule,
     HealthModule,
     AuthModule,
@@ -71,10 +74,12 @@ import { RedisModule } from './redis/redis.module.js';
     { provide: APP_INTERCEPTOR, useClass: RequestContextInterceptor },
     // Guards run in this order. CSRF first (cheap, applies to public routes too), then
     // authentication (deny by default: everything not @Public() needs a session), then
-    // the temporary role policy (SUPER_ADMIN unless @SignedIn(); Phase 3 replaces it).
+    // the route's role policy (@SignedIn() or @Roles(); none = refused), then the
+    // management scope of routes marked @ManagedScope() (AccessService).
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useExisting: JwtAuthGuard },
-    { provide: APP_GUARD, useClass: RolePolicyGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useExisting: ScopeGuard },
   ],
 })
 export class AppModule {}

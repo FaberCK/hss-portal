@@ -118,10 +118,11 @@ model Department {
   updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt          DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
-  property         Property     @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  parentDepartment Department?  @relation("DepartmentTree", fields: [parentDepartmentId], references: [id], onDelete: Restrict)
-  childDepartments Department[] @relation("DepartmentTree")
+  property         Property                   @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  organization     Organization               @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  parentDepartment Department?                @relation("DepartmentTree", fields: [parentDepartmentId], references: [id], onDelete: Restrict)
+  childDepartments Department[]               @relation("DepartmentTree")
+  memberships      UserDepartmentMembership[]
 
   @@unique([propertyId, code])
   @@index([organizationId])
@@ -273,12 +274,14 @@ model User {
   updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt          DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
-  organization        Organization?        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organization        Organization?              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   sessions            Session[]
   passwordResetTokens PasswordResetToken[]
-  invitations         Invitation[]         @relation("InvitedUser")
-  sentInvitations     Invitation[]         @relation("InvitedBy")
-  auditEntries        AuditLog[]           @relation("AuditActor")
+  invitations         Invitation[]               @relation("InvitedUser")
+  sentInvitations     Invitation[]               @relation("InvitedBy")
+  auditEntries        AuditLog[]                 @relation("AuditActor")
+  memberships         UserDepartmentMembership[]
+  adminScopes         AdminScope[]
 
   @@index([organizationId])
   @@index([status])
@@ -352,4 +355,51 @@ model Invitation {
 
   @@index([userId])
   @@map("invitations")
+}
+
+/// "Where the user works": a user may belong to many departments (plan.md section 6.2).
+/// Membership is optional (section 15 q4), but it is also what puts a user into an
+/// Admin's scope: an ADMIN manages users with a membership in one of their properties.
+model UserDepartmentMembership {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  departmentId String   @map("department_id") @db.Uuid
+  /// The user's main department; at most one per user (enforced by the service).
+  isPrimary    Boolean  @default(false) @map("is_primary")
+  /// Free-text job title in this department.
+  position     String?
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, departmentId])
+  @@index([departmentId])
+  @@map("user_department_memberships")
+}
+
+/// Kind of unit an Admin scope points at.
+enum AdminScopeType {
+  PROPERTY
+  HUB
+
+  @@map("admin_scope_type")
+}
+
+/// Management scope of an ADMIN (plan.md section 3): a property, or a HUB (= all its
+/// properties). `scope_id` is polymorphic, so it has no foreign key; the services keep it
+/// consistent (rows are removed when the property/HUB is deleted or the user stops being
+/// an ADMIN).
+model AdminScope {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  scopeType AdminScopeType @map("scope_type")
+  scopeId   String         @map("scope_id") @db.Uuid
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, scopeType, scopeId])
+  @@index([scopeType, scopeId])
+  @@map("admin_scopes")
 }

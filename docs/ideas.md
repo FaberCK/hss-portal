@@ -40,3 +40,10 @@ Out of scope for the current plan; collected here instead of being built (plan.m
   unused-key scan is off for the `api` catalog; a typed template registry would allow it.
 - **Session list details** – parse User-Agent into "browser on OS" and show an approximate
   location; today the raw User-Agent and IP are returned.
+- **Per-user access cache invalidation** – any scope-relevant change currently invalidates
+  every Admin's cached scope (one global generation). Fine while such changes are rare; with
+  many Admins, track affected users instead.
+- **Admin audit view** – `GET /audit-logs` (plan.md section 10, "ADMIN: own scope only") is
+  not scheduled in any phase; it needs the same scope fragments (entity -> property).
+- **Partial unique index for one primary membership** – "at most one primary per user" is
+  enforced in the service under a user-row lock; a partial unique index would back it up.

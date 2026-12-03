@@ -18,6 +18,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { type Organization, type Paginated } from '@portal/shared';
+import { Roles } from '../../common/auth/auth.decorators.js';
 import { ApiErrors } from '../../common/swagger/api-errors.decorator.js';
 import {
   CreateOrganizationDto,
@@ -29,9 +30,10 @@ import {
 } from './org.dto.js';
 import { OrganizationsService } from './organizations.service.js';
 
-/** CRUD of organizations (SUPER_ADMIN from Phase 3). */
+/** CRUD of organizations (SUPER_ADMIN only). */
 @ApiTags('organizations')
-@ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED)
+@ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN)
+@Roles('SUPER_ADMIN')
 @Controller('organizations')
 export class OrganizationsController {
   constructor(private readonly organizations: OrganizationsService) {}

@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { AuditAction, type Department, type Paginated } from '@portal/shared';
 import { notFound } from '../../common/errors/app.exception.js';
 import { type Prisma } from '../../generated/prisma/client.js';
+import { type AuthenticatedUser } from '../../common/auth/authenticated-user.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { AccessService } from '../access/access.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import {
   type CreateDepartmentDto,
@@ -11,6 +13,7 @@ import {
 } from './org.dto.js';
 import {
   assertCodeFree,
+  assertNoChildren,
   isTransition,
   lockActiveParent,
   lockExistingUnit,
@@ -31,16 +34,24 @@ export class DepartmentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly access: AccessService,
   ) {}
 
   /** Lists non-deleted departments, optionally of one organization or property. */
-  async list(query: ListDepartmentsQueryDto): Promise<Paginated<Department>> {
-    const where: Prisma.DepartmentWhereInput = {
+  async list(
+    query: ListDepartmentsQueryDto,
+    user: AuthenticatedUser,
+  ): Promise<Paginated<Department>> {
+    const scope = await this.access.scopeOf(user);
+    const filters: Prisma.DepartmentWhereInput = {
       deletedAt: null,
       organizationId: query.organizationId,
       propertyId: query.propertyId,
       status: query.status,
       ...searchWhere(query.search),
+    };
+    const where: Prisma.DepartmentWhereInput = {
+      AND: [filters, this.access.departmentWhere(scope)],
     };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.department.findMany({
@@ -112,10 +123,17 @@ export class DepartmentsService {
     });
   }
 
-  /** Soft-deletes a department. */
+  /**
+   * Soft-deletes a department without members. Memberships are treated like children
+   * (block, not cascade): removing people from a department is an explicit decision.
+   * Membership changes lock the department row too, so none can slip in concurrently.
+   */
   async remove(id: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await lockExistingUnit(tx, 'departments', id, 'Department');
+      assertNoChildren({
+        memberships: await tx.userDepartmentMembership.count({ where: { departmentId: id } }),
+      });
       const before = await tx.department.findUniqueOrThrow({ where: { id } });
       const after = await tx.department.update({
         where: { id },

@@ -18,6 +18,8 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { type Division, type Paginated } from '@portal/shared';
+import { CurrentUser, ManagedScope, Roles } from '../../common/auth/auth.decorators.js';
+import { type AuthenticatedUser } from '../../common/auth/authenticated-user.js';
 import { ApiErrors } from '../../common/swagger/api-errors.decorator.js';
 import { DivisionsService } from './divisions.service.js';
 import {
@@ -29,23 +31,30 @@ import {
   UpdateDivisionDto,
 } from './org.dto.js';
 
-/** CRUD of divisions (SUPER_ADMIN; read for ADMIN in scope from Phase 3). */
+/** CRUD of divisions (SUPER_ADMIN; ADMIN reads divisions containing a managed property). */
 @ApiTags('divisions')
-@ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED)
+@ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN)
+@Roles('SUPER_ADMIN')
 @Controller('divisions')
 export class DivisionsController {
   constructor(private readonly divisions: DivisionsService) {}
 
   /** Lists divisions. */
   @Get()
+  @Roles('SUPER_ADMIN', 'ADMIN')
   @ApiOperation({ summary: 'List divisions' })
   @ApiOkResponse({ type: DivisionPageDto })
-  list(@Query() query: ListDivisionsQueryDto): Promise<Paginated<Division>> {
-    return this.divisions.list(query);
+  list(
+    @Query() query: ListDivisionsQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<Paginated<Division>> {
+    return this.divisions.list(query, user);
   }
 
   /** Returns one division. */
   @Get(':id')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  @ManagedScope('DIVISION', 'param:id')
   @ApiOperation({ summary: 'Get a division' })
   @ApiOkResponse({ type: DivisionDto })
   @ApiErrors(HttpStatus.NOT_FOUND)
