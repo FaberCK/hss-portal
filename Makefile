@@ -70,6 +70,16 @@ test: .env ## Unit tests of all packages
 test-e2e: .env ## API e2e tests
 	$(RUN) pnpm test:e2e
 
+.PHONY: test-ui
+test-ui: .env ## Playwright browser tests against the running dev stack (make up first)
+	$(DEV) exec -T redis sh -c "redis-cli --scan --pattern 'rl:*' | xargs -r redis-cli del" > /dev/null
+	$(DEV) run --rm --no-deps playwright
+
+.PHONY: openapi
+openapi: .env ## Export the API's OpenAPI document to the web app and regenerate client types (stack must be up)
+	$(DEV) run --rm --no-deps -e UPDATE_OPENAPI=1 tools pnpm --filter @portal/api exec vitest run --project e2e test/openapi.e2e-spec.ts
+	$(RUN) pnpm --filter @portal/web api:generate
+
 .PHONY: i18n-check
 i18n-check: .env ## Verify translation catalogs (missing/extra/unused keys, ICU syntax)
 	$(RUN) pnpm i18n:check

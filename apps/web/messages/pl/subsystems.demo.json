@@ -1,0 +1,24 @@
+{
+  "name": "Demo",
+  "description": "Przykładowy moduł pokazujący, jak moduły łączą się z portalem.",
+  "permissions": {
+    "notesRead": "Odczyt notatek",
+    "notesWrite": "Zapis notatek"
+  },
+  "roles": {
+    "viewer": "Przeglądający",
+    "editor": "Edytor"
+  },
+  "page": {
+    "title": "Moduł demo",
+    "intro": "Ten moduł sprawdza Twój dostęp na serwerze przy każdym żądaniu. Poniżej są miejsca, w których masz dostęp.",
+    "grantsTitle": "Twój dostęp",
+    "grant": "{role} – {scopeType}",
+    "check": "Sprawdź dostęp",
+    "allowed": "Serwer potwierdził dostęp.",
+    "noteLabel": "Treść notatki",
+    "notePlaceholder": "Wpisz krótką notatkę",
+    "noteSubmit": "Wyślij",
+    "noteSent": "Serwer przyjął notatkę (notatki demo nie są zapisywane)."
+  }
+}

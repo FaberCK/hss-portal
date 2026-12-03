@@ -3,12 +3,41 @@
   "metadata": {
     "description": "Company portal"
   },
-  "home": {
-    "title": "Welcome to the portal",
-    "description": "The foundation is up and running. Sign-in and the organizational structure are coming next.",
-    "localeCount": "{count, plural, one {# language available} other {# languages available}}"
-  },
   "languageSwitcher": {
     "label": "Language"
+  },
+  "themeSwitcher": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "actions": {
+    "save": "Save",
+    "retry": "Try again",
+    "backToDashboard": "Back to the dashboard"
+  },
+  "states": {
+    "loading": "Loading…",
+    "loadFailed": "Something went wrong while loading this page."
+  },
+  "validation": {
+    "invalid": "This value is not valid.",
+    "required": "This field is required.",
+    "invalidFormat": "Check the format of this value.",
+    "tooShort": "This value is too short.",
+    "tooLong": "This value is too long.",
+    "mismatch": "The passwords do not match."
+  },
+  "scopeTypes": {
+    "ORGANIZATION": "Organization",
+    "DIVISION": "Division",
+    "PROPERTY": "Property",
+    "HUB": "HUB",
+    "DEPARTMENT": "Department"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "The page you are looking for does not exist or was moved."
   }
 }

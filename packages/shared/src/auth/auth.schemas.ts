@@ -22,7 +22,7 @@ export const PASSWORD_MAX_LENGTH = 128;
 export const newPasswordSchema = z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH);
 
 /** A password being verified (no policy: old passwords may predate it). */
-const anyPasswordSchema = z.string().min(1).max(PASSWORD_MAX_LENGTH);
+export const anyPasswordSchema = z.string().min(1).max(PASSWORD_MAX_LENGTH);
 
 /** Opaque token from a password reset or invitation link (base64url). */
 export const linkTokenSchema = z

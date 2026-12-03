@@ -4,7 +4,15 @@
       "name": "web",
       "dir": "apps/web/messages",
       "sources": ["apps/web/src"],
-      "dynamicKeyPrefixes": []
+      "dynamicKeyPrefixes": [
+        "common.validation.",
+        "common.scopeTypes.",
+        "auth.login.reasons.",
+        "errors.codes.",
+        "errors.passwordWeakness.",
+        "portal.roles.",
+        "subsystems."
+      ]
     },
     {
       "name": "api",

@@ -15,7 +15,9 @@ plan.md, add to its Decision log, commit (Conventional Commits), report.
   filtering, route-policy test, access matrix) – done.
 - Phase 4 (`SubsystemRegistry` + manifest sync, grants with downward inheritance,
   `SubsystemPermissionGuard`, `/me/access`, `demo` subsystem, `_template`) – done.
-- Next: Phase 5 (frontend: login and portal shell).
+- Phase 5 (web: login/forgot/reset/accept-invitation, portal shell, profile, dashboard,
+  `/s/[subsystem]`, OpenAPI client, silent refresh, Playwright acceptance tests) – done.
+- Next: Phase 6 (frontend: admin panel).
 - plan.md §15 answered (2026-12-02): HUB = property group; one org in UI; ADMIN cannot create
   structure or grant ADMIN; department membership optional; SUPER_ADMIN sees subsystem data
   only via grants; invitation-only accounts; no MFA/SSO in Module 0; `en` default + `pl`.
@@ -23,18 +25,20 @@ plan.md, add to its Decision log, commit (Conventional Commits), report.
 
 ## Commands (everything runs in containers; host needs Docker + make)
 
-| Task                                        | Command                                                                                                             |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Start dev stack (creates `.env` if missing) | `make up` → http://localhost:8080                                                                                   |
-| Stop / stop + wipe volumes                  | `make down` / `make clean`                                                                                          |
-| Logs                                        | `make logs` or `make logs S=api`                                                                                    |
-| Install deps after editing a `package.json` | `make install`                                                                                                      |
-| Shell with repo + node_modules              | `make sh` (then `pnpm add -F @portal/api <pkg>`, ...)                                                               |
-| Full CI suite                               | `make check`                                                                                                        |
-| Lint+format / typecheck / unit / e2e / i18n | `make lint` / `make typecheck` / `make test` / `make test-e2e` / `make i18n-check`                                  |
-| Migrations / new migration                  | `make migrate` / `make migrate-dev NAME=add_x` (stack must be up)                                                   |
-| Demo seed / reset dev DB (+ seed)           | `make seed` / `make db-reset`                                                                                       |
-| Production images + local smoke test        | `make prod-build`, `make prod-up` (`CADDY_HTTP_PORT=8081 CADDY_HTTPS_PORT=8443` to avoid clashes), `make prod-down` |
+| Task                                         | Command                                                                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Start dev stack (creates `.env` if missing)  | `make up` → http://localhost:8080                                                                                   |
+| Stop / stop + wipe volumes                   | `make down` / `make clean`                                                                                          |
+| Logs                                         | `make logs` or `make logs S=api`                                                                                    |
+| Install deps after editing a `package.json`  | `make install`                                                                                                      |
+| Shell with repo + node_modules               | `make sh` (then `pnpm add -F @portal/api <pkg>`, ...)                                                               |
+| Full CI suite                                | `make check`                                                                                                        |
+| Lint+format / typecheck / unit / e2e / i18n  | `make lint` / `make typecheck` / `make test` / `make test-e2e` / `make i18n-check`                                  |
+| Browser tests (Playwright, stack must be up) | `make test-ui` (report: `apps/web/playwright-report`)                                                               |
+| API changed -> web client types              | `make openapi` (rewrites `apps/web/src/lib/api/openapi.json` + `schema.d.ts`)                                       |
+| Migrations / new migration                   | `make migrate` / `make migrate-dev NAME=add_x` (stack must be up)                                                   |
+| Demo seed / reset dev DB (+ seed)            | `make seed` / `make db-reset`                                                                                       |
+| Production images + local smoke test         | `make prod-build`, `make prod-up` (`CADDY_HTTP_PORT=8081 CADDY_HTTPS_PORT=8443` to avoid clashes), `make prod-down` |
 
 No `make` (plain Windows)? Every target is a `docker compose -f docker-compose.yml -f
 docker-compose.dev.yml ...` one-liner – see the Makefile. Tooling one-offs use
@@ -62,8 +66,12 @@ apps/api/            NestJS 12 (ESM) + Fastify. src/main.ts, app.module.ts (glob
                      generated/ (Prisma client, git-ignored). prisma/: schema.prisma, migrations/, seed.ts.
                      Tests: src/**/*.spec.ts (unit), test/**/*.e2e-spec.ts (test/support: app, fixtures, test DB).
 apps/web/            Next.js 16 App Router (webpack bundler). messages/<locale>/<ns>.json, src/i18n/
-                     (request config, settings, message loading, locale cookie action), src/app, src/components,
-                     src/lib, src/types/next-intl.d.ts (type-safe keys), src/subsystems/ (Phase 4-5).
+                     (request config, settings, message loading, locale/timezone cookie actions),
+                     src/proxy.ts (redirect to /login), src/app ((public) auth pages, (portal) shell, profile,
+                     dashboard, s/[subsystem]), src/components (ui/ primitives, auth/, portal/), src/lib
+                     (api/ client + generated openapi.json/schema.d.ts, session queries, error messages),
+                     src/types/next-intl.d.ts (type-safe keys), src/subsystems/ (WEB_SUBSYSTEMS, demo/, README).
+                     e2e/ = Playwright tests (playwright.config.ts).
 packages/shared/     Isomorphic code: locale registry (SUPPORTED_LOCALES, DEFAULT_LOCALE, LOCALE_METADATA),
                      resolveLocale(). Built with tsc to dist/ (`shared` dev service rebuilds on change).
 packages/config/     tsconfig bases (node.json, nextjs.json), ESLint flat config + local rules.
@@ -179,6 +187,28 @@ docker-compose*.yml  base + dev override + prod override.
   added to the `TRUNCATE` in `resetState`. New endpoints: add rows to
   `test/access-matrix.e2e-spec.ts` and the route list in `platform.e2e-spec.ts`.
 
+## Web app conventions (Phase 5)
+
+- Data fetching in **client components** with TanStack Query and the typed `api` client
+  (`@/lib/api/client`, openapi-fetch); wrap calls in `unwrap()` to get data or an
+  `ApiError` (`code`). Server components render layouts/page wrappers only and never
+  call the API. Shared queries: `useMe`, `useMeAccess` (`@/lib/session`).
+- After changing API routes or DTOs run `make openapi`; the API e2e test
+  `openapi.e2e-spec.ts` fails while the committed document is stale.
+- Errors: `useErrorMessage()` maps `ApiError.code` to `errors.codes.<CODE>`; form
+  validation messages come from Zod issue codes via `FormField` (`common.validation.*`).
+- Forms: `method="post"`, submit disabled until `useHydrated()`, `onSubmit={(e) => void
+form.handleSubmit(...)(e)}`. States: `PageSkeleton`, `StateMessage`, `LoadError`.
+- Session: the API sets `has_session` with the auth cookies; `src/proxy.ts` redirects to
+  `/login?returnTo=` without `access_token`/`has_session`; the client refreshes silently
+  on 401 and sends the user to `/login?reason=expired` when that fails.
+- Locale/time zone come from cookies (`NEXT_LOCALE`, `portal_tz`) that the client syncs
+  with the profile (`syncPreferencesAction`); the portal language switcher also saves
+  `users.locale`.
+- Playwright (`apps/web/e2e/`) runs in the `playwright` compose service against the dev
+  stack (`http://caddy`); tests create `@e2e.test` users in the dev DB, read Mailpit, and
+  assert texts from the real catalogs (`e2e/support/messages.ts`).
+
 ## How to add a subsystem
 
 Full steps: `apps/api/src/subsystems/README.md`. In short: copy `_template/` to
@@ -187,9 +217,9 @@ roles, supported scopes; every text an i18n key under `subsystems.<key>.`), regi
 `onModuleInit`, list the module in `src/subsystems/index.ts` (flag in `config/env.ts` if
 optional), put request/response schemas in `packages/shared/src/subsystems/<key>.schemas.ts`,
 guard every route with `@RequireSubsystemPermission(key, code, { type, from })` under the
-controller path `s/<key>`, add the manifest to `manifests.spec.ts` and e2e tests. Web side
-(`apps/web/src/subsystems/<key>/`, namespace `subsystems-<key>` for every locale) comes
-with Phase 5.
+controller path `s/<key>`, add the manifest to `manifests.spec.ts` and e2e tests. Web side:
+`apps/web/src/subsystems/<key>/` registered in `WEB_SUBSYSTEMS`, namespace
+`messages/<locale>/subsystems.<key>.json` for every locale (`apps/web/src/subsystems/README.md`).
 
 - Manifests are synced to the DB at startup (advisory lock); roles/permissions follow the
   manifest exactly, subsystems missing from the build become `registered = false`.

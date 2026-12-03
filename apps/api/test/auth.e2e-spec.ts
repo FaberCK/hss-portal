@@ -59,6 +59,11 @@ describe('Auth (e2e)', () => {
       expect(access).toMatch(/Path=\//);
       expect(refresh).toMatch(/HttpOnly/i);
       expect(refresh).toMatch(/Path=\/api\/v1\/auth/);
+      // Non-secret marker for the web app's request proxy: path `/`, refresh lifetime.
+      const hint = cookies.find((c) => c.startsWith('has_session='));
+      expect(hint).toMatch(/^has_session=1;/);
+      expect(hint).toMatch(/Path=\/;/);
+      expect(hint).toMatch(/Expires=/);
 
       const entry = await t.prisma.auditLog.findFirst({
         where: { action: AuditAction.AUTH_LOGIN_SUCCEEDED, entityId: user.id },
@@ -336,6 +341,7 @@ describe('Auth (e2e)', () => {
       const res = await agent.post(`${V1}/auth/refresh`).expect(401);
       expect(res.body.code).toBe('AUTH_REFRESH_INVALID');
       expect(setCookies(res).join(';')).toMatch(/refresh_token=;/);
+      expect(setCookies(res).join(';')).toMatch(/has_session=;/);
 
       const unknown = await t
         .anon()

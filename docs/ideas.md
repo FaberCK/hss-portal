@@ -53,3 +53,7 @@ Out of scope for the current plan; collected here instead of being built (plan.m
   stay in the table; a job could notify before expiry and purge old rows.
 - **Subsystem status cache** – `SubsystemPermissionGuard` reads the subsystem's status on
   every request (one indexed query); it could share the access cache.
+- **Playwright in CI** – the browser tests (`make test-ui`) need the whole stack (Caddy, web,
+  API, Postgres, Redis, Mailpit); a CI job could start it with compose and run them.
+- **Per-route message loading** – all web namespaces are sent on every request; with many
+  subsystems, load `subsystems.<key>` only under `/s/<key>`.

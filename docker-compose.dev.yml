@@ -19,7 +19,7 @@ x-node-dev: &node-dev
   # node_modules of every workspace package live in named volumes: Linux binaries never
   # land on the host, and the host's files never shadow them. Adding a workspace package
   # requires adding its volume here (see CLAUDE.md).
-  volumes:
+  volumes: &node-dev-volumes
     - .:/app
     - node_modules:/app/node_modules
     - api_node_modules:/app/apps/api/node_modules
@@ -63,6 +63,20 @@ services:
     <<: *node-dev
     profiles: ['tools']
     command: sh
+
+  # Browser tests (`make test-ui`): Playwright's own image (glibc + browsers) with the
+  # repo and the dev node_modules mounted. Drives the running dev stack through Caddy.
+  playwright:
+    image: mcr.microsoft.com/playwright:v1.65.2-noble
+    profiles: ['tools']
+    working_dir: /app/apps/web
+    env_file: .env
+    environment:
+      PLAYWRIGHT_BASE_URL: http://caddy
+      MAILPIT_URL: http://mailpit:8025
+    ipc: host
+    volumes: *node-dev-volumes
+    command: node node_modules/@playwright/test/cli.js test
 
   mailpit:
     image: axllent/mailpit:latest

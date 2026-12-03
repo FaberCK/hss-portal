@@ -290,7 +290,7 @@ The final portal **must be multilanguage**. This is a foundational requirement: 
 - [x] A script `pnpm i18n:check` (run in CI) verifies that: every key used in code exists in the source locale (`en`), every enabled locale has the same key set (no missing/extra keys), ICU syntax is valid, and no unused keys remain.
 - [x] ESLint rule forbidding literal user-facing strings in JSX (allow-list for technical strings).
 - [x] Type-safe keys (generated TypeScript types from the `en` catalog) so a typo in a key fails the typecheck.
-- [ ] Playwright e2e: switch language on the login page, log in, verify the persisted preference after re-login, and check that a localized e-mail is sent in the user's language (via Mailpit API).
+- [x] Playwright e2e: switch language on the login page, log in, verify the persisted preference after re-login, and check that a localized e-mail is sent in the user's language (via Mailpit API).
 - [ ] Documentation `docs/i18n.md` (in English): how to add a language, how to add keys, naming conventions, how subsystems add namespaces, translation workflow (e.g. export/import for translators).
 
 ---
@@ -336,11 +336,11 @@ Common: pagination (cursor/offset), sorting, search, consistent error format (`{
 - **Audit:** table of events with filters (event types rendered via translated labels).
 
 **UX / technical requirements**
-- [ ] i18n from day one (section 9); no hard-coded strings.
+- [x] i18n from day one (section 9); no hard-coded strings.
 - [ ] Responsive (desktop-first, usable on tablet).
 - [ ] Accessibility (WCAG AA – use Radix/shadcn, labels, focus, contrast); `lang` and `dir` attributes on `<html>` follow the active locale.
-- [ ] Consistent states: loading (skeleton), empty, error, no permission (403).
-- [ ] Next.js middleware redirects unauthenticated users to `/login` (with `returnTo`); real authorization is still on the API.
+- [x] Consistent states: loading (skeleton), empty, error, no permission (403).
+- [x] Next.js middleware redirects unauthenticated users to `/login` (with `returnTo`); real authorization is still on the API.
 - [ ] Confirmations for destructive operations; soft-delete instead of hard delete.
 
 ---
@@ -412,10 +412,10 @@ Each phase ends with: a working `docker compose up`, green tests, a commit (Conv
 - **Acceptance:** a user with a grant in `demo` sees and calls endpoints; without a grant `403`; downward scope inheritance works (tests).
 
 ### Phase 5 – Frontend: login and portal shell
-- [ ] Layout, theme, full i18n wiring (`en`, `pl`), locale resolution order (section 9.1), language switcher (login page + user menu), generated API client from OpenAPI, TanStack Query.
-- [ ] Pages: login, forgot/reset, accept-invitation, profile (+ language/timezone, sessions, password change).
-- [ ] Redirect middleware, session-expiry handling (silent refresh).
-- [ ] Dashboard with subsystem tiles + route `/s/[subsystem]` (renders module from `src/subsystems`, loads its translation namespace).
+- [x] Layout, theme, full i18n wiring (`en`, `pl`), locale resolution order (section 9.1), language switcher (login page + user menu), generated API client from OpenAPI, TanStack Query.
+- [x] Pages: login, forgot/reset, accept-invitation, profile (+ language/timezone, sessions, password change).
+- [x] Redirect middleware, session-expiry handling (silent refresh).
+- [x] Dashboard with subsystem tiles + route `/s/[subsystem]` (renders module from `src/subsystems`, loads its translation namespace).
 - **Acceptance:** Playwright tests: login, wrong password (localized error), logout, password reset, redirect of an unauthenticated user, language switch persisted per user.
 
 ### Phase 6 – Frontend: admin panel
@@ -551,3 +551,11 @@ _(Claude Code fills this in as it goes: date – decision – rationale.)_
 - 2026-12-03 – **Subsystem API under `/api/v1/s/<key>/...`**, mirroring the frontend `/s/<key>`; every route there carries `@RequireSubsystemPermission(key, permission, scope?)` as its access policy (the route-policy test checks that such routes live under `/s/` and nowhere else). `SubsystemPermissionGuard` runs after `ScopeGuard`: unknown/unregistered subsystem 404, disabled 403 `SUBSYSTEM_DISABLED`, missing permission 403 `SUBSYSTEM_PERMISSION_DENIED` (with `details.permission`). Portal roles give no subsystem access (section 15 q5): Super Admins need grants too.
 - 2026-12-03 – **Grant evaluation** (`AccessService.hasPermission`): a grant covers its unit and everything below it; a target is covered by itself, its property, division and organization, and every live HUB containing its property. Department grants cover only that department (no upward inheritance). Deleted targets are covered by nothing. Without a `scope` on the route, a grant anywhere is enough (for overview routes; data must still be filtered by the subsystem). Expiry is checked at evaluation time, so expired grants need no cleanup or invalidation; grants are cached per user under the access-cache generation.
 - 2026-12-03 – **Who grants what**: Super Admins grant on any unit of the user's organization (any unit when the user has none); Admins see and replace grants only on their properties, the departments of those properties and their HUBs, for users in their scope (USER accounts only, like other writes); grants on divisions/organizations and elsewhere are invisible to them and kept. New grants need an ACTIVE unit and a future expiry. Grants live in `/users/:id/subsystem-grants` (section 10 lists them under users). Deleting a unit removes the grants on it in the same transaction (audited as `removedGrantsFrom`).
+- 2026-12-03 – **Phase 5 completed.** Acceptance: Playwright tests (`make test-ui`, `apps/web/e2e/`) for the unauthenticated redirect with `returnTo`, invitation acceptance, a wrong password shown in English and Polish, sign-out, silent renewal of an expired access token, password reset by e-mail (Mailpit: the e-mail arrives in the user's profile language, not the page's) and the language chosen in the portal following the user to a fresh browser.
+- 2026-12-03 – **Route protection in the web app** is Next 16's Proxy (`src/proxy.ts`, the successor of middleware). It cannot verify a session (that is the API's job); it only redirects to `/login?returnTo=` when neither `access_token` nor the new **`has_session`** cookie is present. `has_session=1` is an httpOnly, non-secret marker with the refresh token's lifetime and path `/`, set and cleared together with the auth cookies: the refresh cookie itself is scoped to `/api/v1/auth`, so without the marker an expired access cookie would look like "signed out" and skip the silent refresh.
+- 2026-12-03 – **Silent refresh** in the API client (`src/lib/api/client.ts`): a 401 from a non-auth endpoint triggers one `POST /auth/refresh` shared by all concurrent requests (refresh tokens rotate; reuse counts as theft), then the request is retried once; if the refresh fails the browser goes to `/login?returnTo=...&reason=expired`.
+- 2026-12-03 – **API client generated from OpenAPI**: the API e2e test `test/openapi.e2e-spec.ts` compares the live Swagger document with the committed `apps/web/src/lib/api/openapi.json` (`make openapi` rewrites it and regenerates `schema.d.ts` with `openapi-typescript`); the web app calls the API through `openapi-fetch` with those types and TanStack Query. Fetching happens in client components; server components render layouts only, so the web server never calls the API with the user's cookies. Zod DTO properties that are objects with required fields are emitted as `allOf` + `type: object` so the generated types keep nested fields required.
+- 2026-12-03 – **Locale and time zone in the web app**: the web server does not call the API, so `request.ts` reads only cookies. After `/me` loads (and right after login) the client aligns them with the profile (`syncPreferencesAction`): the language cookie becomes `users.locale` (else the existing cookie, else the organization's effective locale) and `portal_tz` the effective time zone; the page refreshes only when something changed. The language switcher on public pages only sets the cookie; in the portal it also saves `users.locale` (`PATCH /me`), so the choice follows the user to other devices and to e-mails.
+- 2026-12-03 – **Subsystem frontend convention**: `apps/web/src/subsystems/<key>/` with a `WebSubsystem` (`key`, `icon`, `Page`) registered in `WEB_SUBSYSTEMS`; its texts live in the namespace file `messages/<locale>/subsystems.<key>.json`, nested under `subsystems.<key>` in the message tree (so manifest keys such as `subsystems.demo.permissions.notes.read` resolve unchanged). All namespaces are loaded on every request (small catalogs; per-route loading is an idea). `/s/<key>/...` shows a module only when `/me/access` lists the subsystem; the API still authorizes every call.
+- 2026-12-03 – **Forms never submit natively**: auth forms use `method="post"` and keep their submit button disabled until hydration (`useHydrated`). Found by Playwright: a login submitted before hydration was a GET that put the e-mail and password into the URL (and so into access logs). One-time link tokens are read from the URL fragment once (a ref survives Strict Mode's double effects) and removed from the address bar.
+- 2026-12-03 – **Playwright setup**: a `playwright` compose service (profile `tools`) runs the official Playwright image with the repo and dev `node_modules` mounted (the dev image is Alpine/musl, Playwright's browsers need glibc). Tests drive the running dev stack through Caddy (`http://caddy`, allowed via `allowedDevOrigins`), create invited users directly in the dev database (no Super Admin password or argon2 needed) and activate them through the real API, read e-mails from Mailpit's API, and soft-delete their `@e2e.test` accounts in the global teardown. `make test-ui` clears the `rl:*` rate-limit counters first. Not part of CI yet (idea).

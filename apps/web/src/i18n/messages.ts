@@ -1,12 +1,20 @@
 import { type Locale, SOURCE_LOCALE } from '@portal/shared';
+import type authCatalog from '../../messages/en/auth.json';
 import type commonCatalog from '../../messages/en/common.json';
+import type errorsCatalog from '../../messages/en/errors.json';
+import type portalCatalog from '../../messages/en/portal.json';
+import type demoCatalog from '../../messages/en/subsystems.demo.json';
 
 /**
  * Message namespaces loaded for every request. One namespace = one JSON file per locale
  * in `apps/web/messages/<locale>/<namespace>.json`. When adding a namespace, add it here
  * and to {@link Messages}; a unit test checks this list against the files on disk.
+ *
+ * Subsystems ship their own namespace `subsystems.<key>` (file `subsystems.<key>.json`),
+ * which is nested under `subsystems` so the i18n keys of their manifests
+ * (`subsystems.<key>.name`, ...) resolve directly (plan.md section 9.1).
  */
-export const NAMESPACES = ['common'] as const;
+export const NAMESPACES = ['common', 'auth', 'errors', 'portal', 'subsystems.demo'] as const;
 
 /** A message namespace name. */
 export type Namespace = (typeof NAMESPACES)[number];
@@ -17,6 +25,10 @@ export type Namespace = (typeof NAMESPACES)[number];
  */
 export interface Messages {
   common: typeof commonCatalog;
+  auth: typeof authCatalog;
+  errors: typeof errorsCatalog;
+  portal: typeof portalCatalog;
+  subsystems: { demo: typeof demoCatalog };
 }
 
 /** A nested message catalog as stored in JSON. */
@@ -62,5 +74,13 @@ export async function loadMessages(locale: Locale): Promise<Messages> {
       return [namespace, mergeMessages(source, localized)] as const;
     }),
   );
-  return Object.fromEntries(entries) as unknown as Messages;
+  // A dotted namespace (`subsystems.demo`) becomes a nested object, like its keys.
+  let tree: MessageTree = {};
+  for (const [namespace, catalog] of entries) {
+    const nested = namespace
+      .split('.')
+      .reduceRight<MessageTree>((inner, segment) => ({ [segment]: inner }), catalog);
+    tree = mergeMessages(tree, nested);
+  }
+  return tree as unknown as Messages;
 }

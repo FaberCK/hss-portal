@@ -1,0 +1,24 @@
+{
+  "name": "Demo",
+  "description": "Example module that shows how modules plug into the portal.",
+  "permissions": {
+    "notesRead": "Read notes",
+    "notesWrite": "Write notes"
+  },
+  "roles": {
+    "viewer": "Viewer",
+    "editor": "Editor"
+  },
+  "page": {
+    "title": "Demo module",
+    "intro": "This module checks your access on the server for every request. Below are the places where you have access.",
+    "grantsTitle": "Your access",
+    "grant": "{role} on {scopeType}",
+    "check": "Check access",
+    "allowed": "Access confirmed by the server.",
+    "noteLabel": "Note text",
+    "notePlaceholder": "Type a short note",
+    "noteSubmit": "Send",
+    "noteSent": "The server accepted the note (demo notes are not stored)."
+  }
+}

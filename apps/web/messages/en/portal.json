@@ -1,0 +1,76 @@
+{
+  "nav": {
+    "main": "Main navigation",
+    "dashboard": "Dashboard",
+    "skipToContent": "Skip to content"
+  },
+  "userMenu": {
+    "open": "Account menu",
+    "signedInAs": "Signed in as {email}",
+    "profile": "Profile",
+    "signOut": "Sign out"
+  },
+  "roles": {
+    "SUPER_ADMIN": "Super Admin",
+    "ADMIN": "Admin",
+    "USER": "User"
+  },
+  "dashboard": {
+    "title": "Hello, {name}",
+    "description": "Modules you have access to:",
+    "emptyTitle": "No modules yet",
+    "emptyDescription": "You have not been given access to any module. Ask your administrator if you need one.",
+    "open": "Open {name}"
+  },
+  "subsystem": {
+    "notFoundTitle": "Module not found",
+    "notFoundDescription": "There is no module at this address.",
+    "noAccessTitle": "No access",
+    "noAccessDescription": "You do not have access to this module, or it is switched off. Ask your administrator if you need it."
+  },
+  "profile": {
+    "title": "Profile",
+    "details": {
+      "title": "Personal details",
+      "description": "Your name and contact details.",
+      "email": "E-mail",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "phone": "Phone",
+      "saved": "Your details have been saved."
+    },
+    "preferences": {
+      "title": "Language and time zone",
+      "description": "Used for the portal and the e-mails we send you.",
+      "language": "Language",
+      "timezone": "Time zone",
+      "organizationDefault": "Organization default",
+      "saved": "Your preferences have been saved."
+    },
+    "password": {
+      "title": "Password",
+      "description": "Changing the password signs you out on all other devices.",
+      "current": "Current password",
+      "new": "New password",
+      "confirm": "Repeat the new password",
+      "hint": "At least {min} characters.",
+      "submit": "Change password",
+      "changed": "Your password has been changed."
+    },
+    "sessions": {
+      "title": "Signed-in devices",
+      "description": "Devices where your account is signed in.",
+      "unknownDevice": "Unknown device",
+      "current": "This device",
+      "signedIn": "Signed in {date}",
+      "lastUsed": "Last active {date}",
+      "revoke": "Sign out",
+      "revokeAll": "Sign out everywhere",
+      "revoked": "The device has been signed out."
+    }
+  },
+  "forcedPasswordChange": {
+    "title": "Change your password",
+    "description": "Your administrator asked you to choose a new password before using the portal."
+  }
+}

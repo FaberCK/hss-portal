@@ -8,3 +8,8 @@ pnpm-lock.yaml
 plan.md
 **/src/generated
 **/prisma/migrations
+# Generated API contract and client types (make openapi); byte-compared by an API test.
+apps/web/src/lib/api/openapi.json
+apps/web/src/lib/api/schema.d.ts
+**/playwright-report
+**/test-results

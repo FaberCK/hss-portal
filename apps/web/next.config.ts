@@ -19,6 +19,9 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: monorepoRoot,
   poweredByHeader: false,
   reactStrictMode: true,
+  // Dev server only: the Playwright container reaches the stack as http://caddy (compose
+  // service name), and Next blocks its dev assets for hosts other than localhost.
+  allowedDevOrigins: ['caddy'],
 };
 
 export default withNextIntl(nextConfig);

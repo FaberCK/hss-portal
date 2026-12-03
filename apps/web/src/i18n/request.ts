@@ -2,7 +2,7 @@ import { resolveLocale } from '@portal/shared';
 import { cookies, headers } from 'next/headers';
 import { IntlErrorCode } from 'next-intl';
 import { getRequestConfig } from 'next-intl/server';
-import { LOCALE_COOKIE } from './locale-cookie';
+import { isValidTimeZone, LOCALE_COOKIE, TIMEZONE_COOKIE } from './locale-cookie';
 import { loadMessages } from './messages';
 import { getI18nSettings } from './settings';
 
@@ -10,9 +10,11 @@ import { getI18nSettings } from './settings';
  * Per-request next-intl configuration.
  *
  * The portal does not put the locale in the URL (it lives behind a login, so there is no
- * SEO reason to), and resolves it with the shared order from plan.md section 9.1.
- * The user-profile and organization levels are plugged in once sessions exist (Phase 5);
- * until then the cookie, `Accept-Language` and `DEFAULT_LOCALE` decide.
+ * SEO reason to), and resolves it with the shared order from plan.md section 9.1. For
+ * signed-in users the profile and organization levels arrive through the cookie, which
+ * the client keeps aligned with `GET /me` (`syncPreferencesAction`); otherwise the
+ * cookie, `Accept-Language` and `DEFAULT_LOCALE` decide. The time zone works the same
+ * way (profile -> organization -> `DEFAULT_TIMEZONE`).
  */
 export default getRequestConfig(async () => {
   const settings = getI18nSettings();
@@ -30,7 +32,9 @@ export default getRequestConfig(async () => {
   return {
     locale,
     messages: await loadMessages(locale),
-    timeZone: settings.defaultTimeZone,
+    timeZone: isValidTimeZone(cookieStore.get(TIMEZONE_COOKIE)?.value)
+      ? cookieStore.get(TIMEZONE_COOKIE)?.value
+      : settings.defaultTimeZone,
     onError(error) {
       // Missing keys are filled from the source locale by loadMessages, so reaching this
       // means a key is missing even in `en`; CI catches that, but log it loudly anyway.

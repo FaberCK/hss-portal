@@ -37,8 +37,13 @@ describe('NAMESPACES', () => {
 describe('loadMessages', () => {
   it('loads every namespace for every supported locale', async () => {
     for (const locale of SUPPORTED_LOCALES) {
-      const messages = await loadMessages(locale);
-      expect(Object.keys(messages).sort()).toEqual([...NAMESPACES].sort());
+      const messages = (await loadMessages(locale)) as unknown as Record<string, object>;
+      for (const namespace of NAMESPACES) {
+        const value = namespace
+          .split('.')
+          .reduce<unknown>((node, segment) => (node as Record<string, unknown>)[segment], messages);
+        expect(value, `${locale}: ${namespace}`).toBeTypeOf('object');
+      }
     }
   });
 });

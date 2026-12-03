@@ -8,6 +8,12 @@ export interface DynamicUsage {
   location: string;
   /** Namespace bound to the translator, if known. */
   namespace: string | undefined;
+  /**
+   * Static start of the full key: the namespace plus, for a template literal, its head
+   * (`useTranslations('errors')` + `` t(`codes.${code}`) `` gives `errors.codes.`);
+   * undefined when nothing is static.
+   */
+  prefix?: string;
 }
 
 /** Keys referenced by source code. */
@@ -91,10 +97,15 @@ function inspectCall(
     return `${path.relative(repoRoot, sourceFile.fileName).split(path.sep).join('/')}:${line + 1}`;
   };
 
-  const keyArg = call.arguments[0];
+  // `t(\`x.${y}\` as SomeKey)`: the cast only satisfies next-intl's typed keys.
+  const keyArg = call.arguments[0] ? skipCasts(call.arguments[0]) : undefined;
   const key = keyArg ? literalText(keyArg) : undefined;
   if (binding.dynamicNamespace || key === undefined) {
-    report.dynamic.push({ location: location(), namespace: binding.namespace });
+    // Static part known so far: the namespace plus a template literal's head.
+    const head = keyArg && ts.isTemplateExpression(keyArg) ? keyArg.head.text : '';
+    const known = binding.namespace ? `${binding.namespace}.${head}` : head;
+    const prefix = !binding.dynamicNamespace && known ? known : undefined;
+    report.dynamic.push({ location: location(), namespace: binding.namespace, prefix });
     return;
   }
   report.used.add(binding.namespace ? `${binding.namespace}.${key}` : key);
@@ -143,6 +154,18 @@ function resolveTranslatorBinding(
 
   const namespace = literalText(arg);
   return { namespace, dynamicNamespace: namespace === undefined };
+}
+
+function skipCasts(node: ts.Expression): ts.Expression {
+  let current = node;
+  while (
+    ts.isAsExpression(current) ||
+    ts.isParenthesizedExpression(current) ||
+    ts.isSatisfiesExpression(current)
+  ) {
+    current = current.expression;
+  }
+  return current;
 }
 
 function literalText(node: ts.Expression): string | undefined {

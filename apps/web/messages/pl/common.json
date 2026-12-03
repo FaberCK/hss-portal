@@ -3,12 +3,41 @@
   "metadata": {
     "description": "Portal firmowy"
   },
-  "home": {
-    "title": "Witamy w portalu",
-    "description": "Fundament działa. Logowanie i struktura organizacyjna pojawią się w kolejnych etapach.",
-    "localeCount": "{count, plural, one {# dostępny język} few {# dostępne języki} many {# dostępnych języków} other {# dostępnego języka}}"
-  },
   "languageSwitcher": {
     "label": "Język"
+  },
+  "themeSwitcher": {
+    "label": "Motyw",
+    "light": "Jasny",
+    "dark": "Ciemny",
+    "system": "Systemowy"
+  },
+  "actions": {
+    "save": "Zapisz",
+    "retry": "Spróbuj ponownie",
+    "backToDashboard": "Wróć do pulpitu"
+  },
+  "states": {
+    "loading": "Ładowanie…",
+    "loadFailed": "Podczas ładowania strony wystąpił błąd."
+  },
+  "validation": {
+    "invalid": "Ta wartość jest nieprawidłowa.",
+    "required": "To pole jest wymagane.",
+    "invalidFormat": "Sprawdź format tej wartości.",
+    "tooShort": "Ta wartość jest za krótka.",
+    "tooLong": "Ta wartość jest za długa.",
+    "mismatch": "Hasła nie są takie same."
+  },
+  "scopeTypes": {
+    "ORGANIZATION": "Organizacja",
+    "DIVISION": "Dywizja",
+    "PROPERTY": "Obiekt",
+    "HUB": "HUB",
+    "DEPARTMENT": "Dział"
+  },
+  "notFound": {
+    "title": "Nie znaleziono strony",
+    "description": "Strona, której szukasz, nie istnieje lub została przeniesiona."
   }
 }

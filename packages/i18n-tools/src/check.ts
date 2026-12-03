@@ -13,7 +13,9 @@ export interface CatalogConfig {
   sources: string[];
   /**
    * Key prefixes that are looked up with computed keys (e.g. `errors.` for API error
-   * codes). Keys under them are never reported as unused.
+   * codes). Keys under them are never reported as unused, and a computed key whose
+   * static start (namespace + template head) lies inside such a prefix is not reported
+   * either.
    */
   dynamicKeyPrefixes?: string[];
 }
@@ -163,6 +165,10 @@ function checkUsage(
   }
 
   for (const call of usage.dynamic) {
+    // A computed key with a static start inside a declared dynamic prefix is intended:
+    // its possible keys are exactly the ones the prefix keeps from the unused check.
+    const { prefix } = call;
+    if (prefix && dynamicPrefixes.some((p) => prefix.startsWith(p))) continue;
     report(
       'warning',
       `${call.location}: computed translation key${call.namespace ? ` in "${call.namespace}"` : ''}; add its prefix to dynamicKeyPrefixes in i18n.config.json`,

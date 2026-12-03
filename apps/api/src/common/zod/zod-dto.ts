@@ -56,7 +56,12 @@ export function createZodDto<S extends z.ZodObject>(
       return Object.fromEntries(
         Object.entries(json.properties ?? {}).map(([name, property]) => [
           name,
-          { ...property, required: required.has(name) },
+          // In this metadata `required` is the boolean "is this property required". A
+          // nested object's own `required` list would be overwritten by it, so such a
+          // schema is wrapped in `allOf`, which keeps its list intact.
+          Array.isArray(property.required)
+            ? { type: 'object', allOf: [property], required: required.has(name) }
+            : { ...property, required: required.has(name) },
         ]),
       );
     }

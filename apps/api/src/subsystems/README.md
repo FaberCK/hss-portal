@@ -58,12 +58,12 @@ scope?)`. `SubsystemPermissionGuard` answers 404 for an unknown subsystem, 403
 7. **Register the module** in `index.ts` (behind a flag in `config/env.ts` if it should be
    optional; document the flag in `.env.example`).
 8. **Translations**: the manifest's keys are resolved by the web app from the subsystem's
-   own message namespace, `apps/web/messages/<locale>/subsystems-<key>.json` with the
-   top-level object `subsystems.<key>` (name, description, `permissions.*`, `roles.*`),
-   for **every** supported locale (`en` is the source; `pnpm i18n:check` requires the same
-   keys everywhere). Register the namespace in `apps/web/src/i18n/messages.ts`. The web
-   side of subsystems (mounting under `/s/[subsystem]`) arrives in Phase 5; until then the
-   keys exist only in the manifest. API errors stay codes, never text.
+   own message namespace, `apps/web/messages/<locale>/subsystems.<key>.json` (name,
+   description, `permissions.*`, `roles.*` and the module's texts; nested under
+   `subsystems.<key>` in the message tree), for **every** supported locale (`en` is the
+   source; `pnpm i18n:check` requires the same keys everywhere). Register the namespace in
+   `apps/web/src/i18n/messages.ts`. The frontend module itself is described in
+   `apps/web/src/subsystems/README.md`. API errors stay codes, never text.
 9. **Tests**: e2e tests for "with grant -> 200, without -> 403" and the inheritance your
    routes rely on (see `test/subsystems.e2e-spec.ts`); the manifest unit test
    (`manifests.spec.ts`) should list the new manifest.

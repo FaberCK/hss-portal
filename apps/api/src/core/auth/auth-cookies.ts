@@ -15,6 +15,15 @@ export const REFRESH_COOKIE = 'refresh_token';
  */
 export const REFRESH_COOKIE_PATH = '/api/v1/auth';
 
+/**
+ * Non-secret marker (`1`) that a refresh token exists, with the refresh token's lifetime
+ * and path `/`. The web app's request proxy sees neither the refresh cookie (path) nor,
+ * after 15 minutes, the access cookie; this marker lets it tell "session may be
+ * refreshed" from "signed out" without exposing a credential. It grants nothing: the API
+ * never reads it.
+ */
+export const SESSION_HINT_COOKIE = 'has_session';
+
 /** Attributes shared by both cookies. */
 function baseOptions(config: AppConfig): CookieSerializeOptions {
   return {
@@ -28,7 +37,7 @@ function baseOptions(config: AppConfig): CookieSerializeOptions {
 }
 
 /**
- * Sets both auth cookies after a sign-in or refresh.
+ * Sets both auth cookies and the session marker after a sign-in or refresh.
  * @param reply Fastify reply.
  * @param config App configuration.
  * @param tokens The new access and refresh tokens.
@@ -48,16 +57,22 @@ export function setAuthCookies(
     path: REFRESH_COOKIE_PATH,
     expires: tokens.refreshExpiresAt,
   });
+  reply.setCookie(SESSION_HINT_COOKIE, '1', {
+    ...baseOptions(config),
+    path: '/',
+    expires: tokens.refreshExpiresAt,
+  });
 }
 
 /**
- * Removes both auth cookies (sign-out, failed refresh).
+ * Removes the auth cookies and the session marker (sign-out, failed refresh).
  * @param reply Fastify reply.
  * @param config App configuration.
  */
 export function clearAuthCookies(reply: FastifyReply, config: AppConfig): void {
   reply.clearCookie(ACCESS_COOKIE, { ...baseOptions(config), path: '/' });
   reply.clearCookie(REFRESH_COOKIE, { ...baseOptions(config), path: REFRESH_COOKIE_PATH });
+  reply.clearCookie(SESSION_HINT_COOKIE, { ...baseOptions(config), path: '/' });
 }
 
 /**

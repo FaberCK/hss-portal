@@ -1,0 +1,76 @@
+{
+  "nav": {
+    "main": "Nawigacja główna",
+    "dashboard": "Pulpit",
+    "skipToContent": "Przejdź do treści"
+  },
+  "userMenu": {
+    "open": "Menu konta",
+    "signedInAs": "Zalogowano jako {email}",
+    "profile": "Profil",
+    "signOut": "Wyloguj"
+  },
+  "roles": {
+    "SUPER_ADMIN": "Super Admin",
+    "ADMIN": "Admin",
+    "USER": "Użytkownik"
+  },
+  "dashboard": {
+    "title": "Witaj, {name}",
+    "description": "Moduły, do których masz dostęp:",
+    "emptyTitle": "Brak modułów",
+    "emptyDescription": "Nie masz jeszcze dostępu do żadnego modułu. Jeśli go potrzebujesz, zwróć się do administratora.",
+    "open": "Otwórz {name}"
+  },
+  "subsystem": {
+    "notFoundTitle": "Nie znaleziono modułu",
+    "notFoundDescription": "Pod tym adresem nie ma żadnego modułu.",
+    "noAccessTitle": "Brak dostępu",
+    "noAccessDescription": "Nie masz dostępu do tego modułu albo jest on wyłączony. Jeśli go potrzebujesz, zwróć się do administratora."
+  },
+  "profile": {
+    "title": "Profil",
+    "details": {
+      "title": "Dane osobowe",
+      "description": "Twoje imię, nazwisko i dane kontaktowe.",
+      "email": "E-mail",
+      "firstName": "Imię",
+      "lastName": "Nazwisko",
+      "phone": "Telefon",
+      "saved": "Dane zostały zapisane."
+    },
+    "preferences": {
+      "title": "Język i strefa czasowa",
+      "description": "Używane w portalu i w wysyłanych do Ciebie wiadomościach e-mail.",
+      "language": "Język",
+      "timezone": "Strefa czasowa",
+      "organizationDefault": "Domyślne ustawienie organizacji",
+      "saved": "Preferencje zostały zapisane."
+    },
+    "password": {
+      "title": "Hasło",
+      "description": "Zmiana hasła wylogowuje Cię na wszystkich innych urządzeniach.",
+      "current": "Aktualne hasło",
+      "new": "Nowe hasło",
+      "confirm": "Powtórz nowe hasło",
+      "hint": "Co najmniej {min} znaków.",
+      "submit": "Zmień hasło",
+      "changed": "Hasło zostało zmienione."
+    },
+    "sessions": {
+      "title": "Zalogowane urządzenia",
+      "description": "Urządzenia, na których jesteś zalogowany.",
+      "unknownDevice": "Nieznane urządzenie",
+      "current": "To urządzenie",
+      "signedIn": "Zalogowano {date}",
+      "lastUsed": "Ostatnia aktywność {date}",
+      "revoke": "Wyloguj",
+      "revokeAll": "Wyloguj wszędzie",
+      "revoked": "Urządzenie zostało wylogowane."
+    }
+  },
+  "forcedPasswordChange": {
+    "title": "Zmień hasło",
+    "description": "Administrator poprosił o ustawienie nowego hasła przed rozpoczęciem korzystania z portalu."
+  }
+}

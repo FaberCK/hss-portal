@@ -122,11 +122,31 @@ describe('runCheck', () => {
         export function E({ code }: { code: string }) { const t = useTranslations('errors'); return t(code); }
       `,
     });
-    const issues = check({ dynamicKeyPrefixes: ['errors.'] });
-    expect(errors(issues)).toEqual([]);
+    // Keys of a dynamic namespace are kept, and computed keys inside it are accepted.
+    expect(check({ dynamicKeyPrefixes: ['errors.'] })).toEqual([]);
+    // Without the prefix: the key is unused and the computed call is reported.
+    const issues = check({ dynamicKeyPrefixes: [] });
+    expect(errors(issues)).toHaveLength(1);
+    const warnings = issues.filter((issue) => issue.severity === 'warning');
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]?.message).toMatch(/src\/error\.tsx:3: computed translation key in "errors"/);
+  });
+
+  it('accepts template-literal keys whose static start lies in a dynamic prefix', () => {
+    writeTree({
+      'messages/en/errors.json': { codes: { NOT_FOUND: 'Not found' } },
+      'messages/pl/errors.json': { codes: { NOT_FOUND: 'Nie znaleziono' } },
+      'src/error.tsx': `
+        import { useTranslations } from 'next-intl';
+        export function E({ code }: { code: string }) {
+          const t = useTranslations('errors');
+          return [t(\`codes.\${code}\`), t(\`other.\${code}\`)];
+        }
+      `,
+    });
+    const issues = check({ dynamicKeyPrefixes: ['errors.codes.'] });
     expect(issues).toHaveLength(1);
-    expect(issues[0]?.severity).toBe('warning');
-    expect(issues[0]?.message).toMatch(/src\/error\.tsx:3: computed translation key in "errors"/);
+    expect(issues[0]?.message).toMatch(/src\/error\.tsx:5: computed translation key/);
   });
 
   it('skips a catalog location that has no locales yet', () => {
