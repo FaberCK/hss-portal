@@ -5,14 +5,14 @@
 import {
   type Department as DepartmentResponse,
   type Division as DivisionResponse,
-  type Facility as FacilityResponse,
+  type Property as PropertyResponse,
   type Hub as HubResponse,
   type Organization as OrganizationResponse,
 } from '@portal/shared';
 import {
   type Department,
   type Division,
-  type Facility,
+  type Property,
   type Hub,
   type Organization,
 } from '../../generated/prisma/client.js';
@@ -44,8 +44,8 @@ export function toDivisionDto(row: Division): DivisionResponse {
   };
 }
 
-/** Converts a facility row. */
-export function toFacilityDto(row: Facility): FacilityResponse {
+/** Converts a property row. */
+export function toPropertyDto(row: Property): PropertyResponse {
   return {
     id: row.id,
     organizationId: row.organizationId,
@@ -64,7 +64,7 @@ export function toDepartmentDto(row: Department): DepartmentResponse {
   return {
     id: row.id,
     organizationId: row.organizationId,
-    facilityId: row.facilityId,
+    propertyId: row.propertyId,
     name: row.name,
     code: row.code,
     status: row.status,
@@ -73,8 +73,8 @@ export function toDepartmentDto(row: Department): DepartmentResponse {
   };
 }
 
-/** Converts a HUB row together with the ids of its facilities. */
-export function toHubDto(row: Hub & { facilities: { facilityId: string }[] }): HubResponse {
+/** Converts a HUB row together with the ids of its properties. */
+export function toHubDto(row: Hub & { properties: { propertyId: string }[] }): HubResponse {
   return {
     id: row.id,
     organizationId: row.organizationId,
@@ -82,7 +82,7 @@ export function toHubDto(row: Hub & { facilities: { facilityId: string }[] }): H
     code: row.code,
     description: row.description,
     status: row.status,
-    facilityIds: row.facilities.map((link) => link.facilityId).sort(),
+    propertyIds: row.properties.map((link) => link.propertyId).sort(),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

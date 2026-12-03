@@ -20,13 +20,13 @@ describe('Org tree and audit (e2e)', () => {
   });
 
   describe('GET /org/tree', () => {
-    it('returns the nested structure with HUB facility ids', async () => {
-      const { organization, division, facility, department } = await fx.chain();
+    it('returns the nested structure with HUB property ids', async () => {
+      const { organization, division, property, department } = await fx.chain();
       const hub = await fx.hub(organization.id);
       await t
         .http()
-        .put(`${V1}/hubs/${hub.id}/facilities`)
-        .send({ facilityIds: [facility.id] })
+        .put(`${V1}/hubs/${hub.id}/properties`)
+        .send({ propertyIds: [property.id] })
         .expect(200);
 
       const res = await t.http().get(`${V1}/org/tree`).expect(200);
@@ -43,11 +43,11 @@ describe('Org tree and audit (e2e)', () => {
                 code: division.code,
                 name: division.name,
                 status: 'ACTIVE',
-                facilities: [
+                properties: [
                   {
-                    id: facility.id,
-                    code: facility.code,
-                    name: facility.name,
+                    id: property.id,
+                    code: property.code,
+                    name: property.name,
                     status: 'ACTIVE',
                     departments: [
                       {
@@ -67,7 +67,7 @@ describe('Org tree and audit (e2e)', () => {
                 code: hub.code,
                 name: hub.name,
                 status: 'ACTIVE',
-                facilityIds: [facility.id],
+                propertyIds: [property.id],
               },
             ],
           },
@@ -83,7 +83,7 @@ describe('Org tree and audit (e2e)', () => {
         .patch(`${V1}/departments/${first.department.id}`)
         .send({ status: 'INACTIVE' })
         .expect(200);
-      const gone = await fx.department(first.facility.id);
+      const gone = await fx.department(first.property.id);
       await t.http().delete(`${V1}/departments/${gone.id}`).expect(204);
 
       const res = await t
@@ -91,7 +91,7 @@ describe('Org tree and audit (e2e)', () => {
         .get(`${V1}/org/tree?organizationId=${first.organization.id}`)
         .expect(200);
       expect(res.body.organizations).toHaveLength(1);
-      const departments = res.body.organizations[0].divisions[0].facilities[0].departments;
+      const departments = res.body.organizations[0].divisions[0].properties[0].departments;
       expect(departments).toEqual([expect.objectContaining({ status: 'INACTIVE' })]);
       expect(JSON.stringify(res.body)).not.toContain(second.organization.id);
     });
@@ -132,28 +132,28 @@ describe('Org tree and audit (e2e)', () => {
       expect(deleted?.after).toMatchObject({ deletedAt: expect.any(String) });
     });
 
-    it('HUB facility changes are audited with added/removed ids', async () => {
-      const { organization, facility } = await fx.chain();
+    it('HUB property changes are audited with added/removed ids', async () => {
+      const { organization, property } = await fx.chain();
       const hub = await fx.hub(organization.id);
       await t
         .http()
-        .put(`${V1}/hubs/${hub.id}/facilities`)
-        .send({ facilityIds: [facility.id] })
+        .put(`${V1}/hubs/${hub.id}/properties`)
+        .send({ propertyIds: [property.id] })
         .expect(200);
       // Same set again: nothing changed, nothing recorded.
       await t
         .http()
-        .put(`${V1}/hubs/${hub.id}/facilities`)
-        .send({ facilityIds: [facility.id] })
+        .put(`${V1}/hubs/${hub.id}/properties`)
+        .send({ propertyIds: [property.id] })
         .expect(200);
 
       const entries = await t.prisma.auditLog.findMany({
-        where: { entityId: hub.id, action: AuditAction.HUB_FACILITIES_REPLACED },
+        where: { entityId: hub.id, action: AuditAction.HUB_PROPERTIES_REPLACED },
       });
       expect(entries).toHaveLength(1);
       expect(entries[0]?.after).toEqual({
-        facilityIds: [facility.id],
-        added: [facility.id],
+        propertyIds: [property.id],
+        added: [property.id],
         removed: [],
       });
     });

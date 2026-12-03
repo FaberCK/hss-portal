@@ -84,7 +84,7 @@ describe('Platform (e2e)', () => {
         ['get', '/api/health'],
         ['get', '/api/health/ready'],
         ['get', '/api/v1/org/tree'],
-        ['put', '/api/v1/hubs/{id}/facilities'],
+        ['put', '/api/v1/hubs/{id}/properties'],
         ['post', '/api/v1/auth/login'],
         ['post', '/api/v1/auth/refresh'],
         ['post', '/api/v1/auth/logout'],
@@ -106,7 +106,7 @@ describe('Platform (e2e)', () => {
         ['post', '/api/v1/users/{id}/reset-password'],
         ['post', '/api/v1/users/{id}/invite'],
       ];
-      for (const unit of ['organizations', 'divisions', 'facilities', 'departments', 'hubs']) {
+      for (const unit of ['organizations', 'divisions', 'properties', 'departments', 'hubs']) {
         expected.push(
           ['get', `/api/v1/${unit}`],
           ['post', `/api/v1/${unit}`],
@@ -132,11 +132,11 @@ describe('Platform (e2e)', () => {
 
       const schemas = doc.components?.schemas ?? {};
       expect(Object.keys(schemas)).toEqual(
-        expect.arrayContaining(['CreateFacilityDto', 'FacilityDto', 'OrgTreeDto', 'ApiErrorDto']),
+        expect.arrayContaining(['CreatePropertyDto', 'PropertyDto', 'OrgTreeDto', 'ApiErrorDto']),
       );
-      const create = schemas.CreateFacilityDto as { required?: string[] };
+      const create = schemas.CreatePropertyDto as { required?: string[] };
       expect(create.required).toEqual(expect.arrayContaining(['divisionId', 'code', 'name']));
-      expect(String(HttpStatus.CONFLICT) in doc.paths['/api/v1/facilities']!.post!.responses).toBe(
+      expect(String(HttpStatus.CONFLICT) in doc.paths['/api/v1/properties']!.post!.responses).toBe(
         true,
       );
     });

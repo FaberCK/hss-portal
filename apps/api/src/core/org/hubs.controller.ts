@@ -27,11 +27,11 @@ import {
   HubPageDto,
   IdParamDto,
   ListHubsQueryDto,
-  ReplaceHubFacilitiesDto,
+  ReplaceHubPropertiesDto,
   UpdateHubDto,
 } from './org.dto.js';
 
-/** CRUD of HUBs and their facility sets (SUPER_ADMIN write; ADMIN read own from Phase 3). */
+/** CRUD of HUBs and their property sets (SUPER_ADMIN write; ADMIN read own from Phase 3). */
 @ApiTags('hubs')
 @ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED)
 @Controller('hubs')
@@ -79,26 +79,26 @@ export class HubsController {
     return this.hubs.update(id, body);
   }
 
-  /** Replaces the facilities of a HUB. */
-  @Put(':id/facilities')
+  /** Replaces the properties of a HUB. */
+  @Put(':id/properties')
   @ApiOperation({
-    summary: 'Replace the facilities of a HUB',
+    summary: 'Replace the properties of a HUB',
     description:
-      'Sets the complete facility list. Error: ORG_HUB_FACILITY_INVALID (422) for facilities that are missing, deleted, newly added while inactive, or from another organization.',
+      'Sets the complete property list. Error: ORG_HUB_PROPERTY_INVALID (422) for properties that are missing, deleted, newly added while inactive, or from another organization.',
   })
   @ApiOkResponse({ type: HubDto })
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.UNPROCESSABLE_ENTITY)
-  replaceFacilities(
+  replaceProperties(
     @Param() { id }: IdParamDto,
-    @Body() body: ReplaceHubFacilitiesDto,
+    @Body() body: ReplaceHubPropertiesDto,
   ): Promise<Hub> {
-    return this.hubs.replaceFacilities(id, body);
+    return this.hubs.replaceProperties(id, body);
   }
 
   /** Soft-deletes a HUB. */
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Delete a HUB (soft)', description: 'Removes all facility links.' })
+  @ApiOperation({ summary: 'Delete a HUB (soft)', description: 'Removes all property links.' })
   @ApiNoContentResponse()
   @ApiErrors(HttpStatus.NOT_FOUND)
   remove(@Param() { id }: IdParamDto): Promise<void> {

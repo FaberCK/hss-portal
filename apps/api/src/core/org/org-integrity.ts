@@ -18,7 +18,7 @@ import { type PrismaTx } from '../../prisma/prisma.service.js';
 import { conflict, notFound, unprocessable } from '../../common/errors/app.exception.js';
 
 /** Tables of lockable units. A closed set, so the name can be inlined in SQL safely. */
-export type UnitTable = 'organizations' | 'divisions' | 'facilities' | 'departments' | 'hubs';
+export type UnitTable = 'organizations' | 'divisions' | 'properties' | 'departments' | 'hubs';
 
 /** Minimal unit row returned by {@link lockUnit}. */
 export interface LockedUnit {
@@ -109,7 +109,7 @@ export function assertCodeFree(existing: number, code: string): void {
 
 /**
  * Fails if a unit about to be deleted still has children.
- * @param children Number of non-deleted children per kind, e.g. `{ facilities: 2 }`.
+ * @param children Number of non-deleted children per kind, e.g. `{ properties: 2 }`.
  */
 export function assertNoChildren(children: Record<string, number>): void {
   const remaining = Object.fromEntries(Object.entries(children).filter(([, count]) => count > 0));

@@ -22,7 +22,7 @@ import { toDepartmentDto } from './org.mappers.js';
 const ENTITY = 'DEPARTMENT';
 
 /**
- * Departments: leaves of the tree, children of a facility. Nested departments
+ * Departments: leaves of the tree, children of a property. Nested departments
  * (`parentDepartmentId`) are reserved in the schema but unused in the MVP, so a
  * department has no children to check.
  */
@@ -33,12 +33,12 @@ export class DepartmentsService {
     private readonly audit: AuditService,
   ) {}
 
-  /** Lists non-deleted departments, optionally of one organization or facility. */
+  /** Lists non-deleted departments, optionally of one organization or property. */
   async list(query: ListDepartmentsQueryDto): Promise<Paginated<Department>> {
     const where: Prisma.DepartmentWhereInput = {
       deletedAt: null,
       organizationId: query.organizationId,
-      facilityId: query.facilityId,
+      propertyId: query.propertyId,
       status: query.status,
       ...searchWhere(query.search),
     };
@@ -60,17 +60,17 @@ export class DepartmentsService {
     return toDepartmentDto(row);
   }
 
-  /** Creates a department under an active facility. */
+  /** Creates a department under an active property. */
   async create(input: CreateDepartmentDto): Promise<Department> {
     return this.prisma.$transaction(async (tx) => {
-      await lockActiveParent(tx, 'facilities', input.facilityId, 'Facility');
-      const facility = await tx.facility.findUniqueOrThrow({ where: { id: input.facilityId } });
+      await lockActiveParent(tx, 'properties', input.propertyId, 'Property');
+      const property = await tx.property.findUniqueOrThrow({ where: { id: input.propertyId } });
       assertCodeFree(
-        await tx.department.count({ where: { facilityId: input.facilityId, code: input.code } }),
+        await tx.department.count({ where: { propertyId: input.propertyId, code: input.code } }),
         input.code,
       );
       const created = await tx.department.create({
-        data: { ...input, organizationId: facility.organizationId },
+        data: { ...input, organizationId: property.organizationId },
       });
       await this.audit.record(tx, {
         action: AuditAction.DEPARTMENT_CREATED,
@@ -82,7 +82,7 @@ export class DepartmentsService {
     });
   }
 
-  /** Updates fields and/or status; re-activation requires an active facility. */
+  /** Updates fields and/or status; re-activation requires an active property. */
   async update(id: string, input: UpdateDepartmentDto): Promise<Department> {
     return this.prisma.$transaction(async (tx) => {
       const locked = await lockExistingUnit(tx, 'departments', id, 'Department');
@@ -91,13 +91,13 @@ export class DepartmentsService {
       if (input.code !== undefined && input.code !== before.code) {
         assertCodeFree(
           await tx.department.count({
-            where: { facilityId: before.facilityId, code: input.code, NOT: { id } },
+            where: { propertyId: before.propertyId, code: input.code, NOT: { id } },
           }),
           input.code,
         );
       }
       if (isTransition(locked.status, input.status, 'ACTIVE')) {
-        await lockActiveParent(tx, 'facilities', before.facilityId, 'Facility');
+        await lockActiveParent(tx, 'properties', before.propertyId, 'Property');
       }
 
       const after = await tx.department.update({ where: { id }, data: input });

@@ -5,7 +5,7 @@ import { AppException } from '../errors/app.exception.js';
 
 /** Validation problem reported to the client in `details.issues`. */
 export interface ValidationIssue {
-  /** Dotted path of the offending field, e.g. `facilityIds.2`. */
+  /** Dotted path of the offending field, e.g. `propertyIds.2`. */
   path: string;
   /** Zod issue code (stable, translatable), e.g. `too_small`. */
   code: string;

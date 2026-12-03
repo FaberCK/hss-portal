@@ -2,7 +2,7 @@
 
 Out of scope for the current plan; collected here instead of being built (plan.md, "How to work" §7).
 
-- **Translatable unit names** – Organization/Division/Facility/Department/HUB names are
+- **Translatable unit names** – Organization/Division/Property/Department/HUB names are
   single-language in MVP. A `*_translations` table (entity_id, locale, name) can be added
   without breaking the model (plan.md section 6.1).
 - **Back to Turbopack** – the web app uses webpack because Turbopack's polling watcher did not
@@ -15,7 +15,7 @@ Out of scope for the current plan; collected here instead of being built (plan.m
 - **API usage scanning in `i18n:check`** – extend the key-usage scan to backend catalogs
   when e-mail templates arrive (Phase 2).
 - **Moving units between parents** – parent ids are immutable in Phase 1 because a move
-  silently changes Admin scopes. A dedicated "move facility to division" operation (with its
+  silently changes Admin scopes. A dedicated "move property to division" operation (with its
   own audit action and scope re-check) could be added if needed.
 - **Partial unique indexes for codes** – codes of soft-deleted units stay reserved. A raw-SQL
   partial index (`WHERE deleted_at IS NULL`) would allow reuse if the business asks for it.

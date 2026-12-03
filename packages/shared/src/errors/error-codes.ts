@@ -37,8 +37,8 @@ export const ErrorCode = {
   ORG_UNIT_HAS_CHILDREN: 'ORG_UNIT_HAS_CHILDREN',
   /** The unit still has active children and cannot be deactivated. */
   ORG_UNIT_HAS_ACTIVE_CHILDREN: 'ORG_UNIT_HAS_ACTIVE_CHILDREN',
-  /** A facility assigned to a HUB does not exist, is deleted or belongs to another organization. */
-  ORG_HUB_FACILITY_INVALID: 'ORG_HUB_FACILITY_INVALID',
+  /** A property assigned to a HUB does not exist, is deleted or belongs to another organization. */
+  ORG_HUB_PROPERTY_INVALID: 'ORG_HUB_PROPERTY_INVALID',
 
   /**
    * E-mail or password is wrong, or the account cannot sign in with a password yet.

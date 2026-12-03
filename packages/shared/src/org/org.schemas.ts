@@ -17,7 +17,7 @@ export type UnitStatus = z.infer<typeof unitStatusSchema>;
 export const orgUnitTypeSchema = z.enum([
   'ORGANIZATION',
   'DIVISION',
-  'FACILITY',
+  'PROPERTY',
   'DEPARTMENT',
   'HUB',
 ]);
@@ -96,16 +96,16 @@ export const updateDivisionSchema = z.object({
   status: unitStatusSchema.optional(),
 });
 
-/** Body of `POST /facilities`. */
-export const createFacilitySchema = z.object({
+/** Body of `POST /properties`. */
+export const createPropertySchema = z.object({
   divisionId: idSchema,
   name: unitNameSchema,
   code: unitCodeSchema,
   address: z.string().trim().max(500).nullable().optional(),
 });
 
-/** Body of `PATCH /facilities/:id`. */
-export const updateFacilitySchema = z.object({
+/** Body of `PATCH /properties/:id`. */
+export const updatePropertySchema = z.object({
   name: unitNameSchema.optional(),
   code: unitCodeSchema.optional(),
   address: z.string().trim().max(500).nullable().optional(),
@@ -114,7 +114,7 @@ export const updateFacilitySchema = z.object({
 
 /** Body of `POST /departments`. */
 export const createDepartmentSchema = z.object({
-  facilityId: idSchema,
+  propertyId: idSchema,
   name: unitNameSchema,
   code: unitCodeSchema,
 });
@@ -138,12 +138,12 @@ export const updateHubSchema = z.object({
   status: unitStatusSchema.optional(),
 });
 
-/** Body of `PUT /hubs/:id/facilities`: the complete new set of facilities of the HUB. */
-export const replaceHubFacilitiesSchema = z.object({
-  facilityIds: z
+/** Body of `PUT /hubs/:id/properties`: the complete new set of properties of the HUB. */
+export const replaceHubPropertiesSchema = z.object({
+  propertyIds: z
     .array(idSchema)
     .max(1000)
-    .refine((ids) => new Set(ids).size === ids.length, 'facility ids must be unique'),
+    .refine((ids) => new Set(ids).size === ids.length, 'property ids must be unique'),
 });
 
 /** Sortable columns of unit lists. */
@@ -161,8 +161,8 @@ export const listOrganizationsQuerySchema = unitListQuerySchema;
 export const listDivisionsQuerySchema = unitListQuerySchema.extend({
   organizationId: idSchema.optional(),
 });
-/** Query of `GET /facilities`. */
-export const listFacilitiesQuerySchema = unitListQuerySchema.extend({
+/** Query of `GET /properties`. */
+export const listPropertiesQuerySchema = unitListQuerySchema.extend({
   organizationId: idSchema.optional(),
   divisionId: idSchema.optional(),
   hubId: idSchema.optional(),
@@ -170,7 +170,7 @@ export const listFacilitiesQuerySchema = unitListQuerySchema.extend({
 /** Query of `GET /departments`. */
 export const listDepartmentsQuerySchema = unitListQuerySchema.extend({
   organizationId: idSchema.optional(),
-  facilityId: idSchema.optional(),
+  propertyId: idSchema.optional(),
 });
 /** Query of `GET /hubs`. */
 export const listHubsQuerySchema = unitListQuerySchema.extend({
@@ -201,8 +201,8 @@ export const organizationSchema = unitBaseSchema.extend({
 /** A division as returned by the API. */
 export const divisionSchema = unitBaseSchema.extend({ organizationId: idSchema });
 
-/** A facility as returned by the API. */
-export const facilitySchema = unitBaseSchema.extend({
+/** A property as returned by the API. */
+export const propertySchema = unitBaseSchema.extend({
   organizationId: idSchema,
   divisionId: idSchema,
   address: z.string().nullable(),
@@ -211,14 +211,14 @@ export const facilitySchema = unitBaseSchema.extend({
 /** A department as returned by the API. */
 export const departmentSchema = unitBaseSchema.extend({
   organizationId: idSchema,
-  facilityId: idSchema,
+  propertyId: idSchema,
 });
 
 /** A HUB as returned by the API. */
 export const hubSchema = unitBaseSchema.extend({
   organizationId: idSchema,
   description: z.string().nullable(),
-  facilityIds: z.array(idSchema),
+  propertyIds: z.array(idSchema),
 });
 
 const treeNodeBaseSchema = z.object({
@@ -230,16 +230,16 @@ const treeNodeBaseSchema = z.object({
 
 /** A department node of `GET /org/tree`. */
 export const departmentNodeSchema = treeNodeBaseSchema;
-/** A facility node of `GET /org/tree`. */
-export const facilityNodeSchema = treeNodeBaseSchema.extend({
+/** A property node of `GET /org/tree`. */
+export const propertyNodeSchema = treeNodeBaseSchema.extend({
   departments: z.array(departmentNodeSchema),
 });
 /** A division node of `GET /org/tree`. */
 export const divisionNodeSchema = treeNodeBaseSchema.extend({
-  facilities: z.array(facilityNodeSchema),
+  properties: z.array(propertyNodeSchema),
 });
-/** A HUB entry of `GET /org/tree` (HUBs group facilities across divisions). */
-export const hubNodeSchema = treeNodeBaseSchema.extend({ facilityIds: z.array(idSchema) });
+/** A HUB entry of `GET /org/tree` (HUBs group properties across divisions). */
+export const hubNodeSchema = treeNodeBaseSchema.extend({ propertyIds: z.array(idSchema) });
 /** An organization node of `GET /org/tree`. */
 export const organizationNodeSchema = treeNodeBaseSchema.extend({
   divisions: z.array(divisionNodeSchema),
@@ -252,8 +252,8 @@ export const orgTreeSchema = z.object({ organizations: z.array(organizationNodeS
 export type Organization = z.infer<typeof organizationSchema>;
 /** Division response. */
 export type Division = z.infer<typeof divisionSchema>;
-/** Facility response. */
-export type Facility = z.infer<typeof facilitySchema>;
+/** Property response. */
+export type Property = z.infer<typeof propertySchema>;
 /** Department response. */
 export type Department = z.infer<typeof departmentSchema>;
 /** HUB response. */

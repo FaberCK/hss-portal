@@ -29,7 +29,7 @@ import {
   UpdateDepartmentDto,
 } from './org.dto.js';
 
-/** CRUD of departments (SUPER_ADMIN; ADMIN in own facilities from Phase 3). */
+/** CRUD of departments (SUPER_ADMIN; ADMIN in own properties from Phase 3). */
 @ApiTags('departments')
 @ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED)
 @Controller('departments')

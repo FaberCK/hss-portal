@@ -83,7 +83,7 @@ export class DivisionsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Delete a division (soft)',
-    description: 'Conflict: ORG_UNIT_HAS_CHILDREN while facilities exist.',
+    description: 'Conflict: ORG_UNIT_HAS_CHILDREN while properties exist.',
   })
   @ApiNoContentResponse()
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)

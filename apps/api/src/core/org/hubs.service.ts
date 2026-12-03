@@ -7,7 +7,7 @@ import { AuditService } from '../audit/audit.service.js';
 import {
   type CreateHubDto,
   type ListHubsQueryDto,
-  type ReplaceHubFacilitiesDto,
+  type ReplaceHubPropertiesDto,
   type UpdateHubDto,
 } from './org.dto.js';
 import {
@@ -22,13 +22,13 @@ import { toHubDto } from './org.mappers.js';
 
 const ENTITY = 'HUB';
 
-/** Include clause that loads the facility ids of a HUB. */
-const WITH_FACILITY_IDS = { facilities: { select: { facilityId: true } } } as const;
+/** Include clause that loads the property ids of a HUB. */
+const WITH_PROPERTY_IDS = { properties: { select: { propertyId: true } } } as const;
 
 /**
- * HUBs: auxiliary units grouping facilities of one organization across divisions
- * (plan.md section 6.1). A HUB has no children in the tree; its facility set is managed
- * with {@link HubsService.replaceFacilities}.
+ * HUBs: auxiliary units grouping properties of one organization across divisions
+ * (plan.md section 6.1). A HUB has no children in the tree; its property set is managed
+ * with {@link HubsService.replaceProperties}.
  */
 @Injectable()
 export class HubsService {
@@ -48,7 +48,7 @@ export class HubsService {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.hub.findMany({
         where,
-        include: WITH_FACILITY_IDS,
+        include: WITH_PROPERTY_IDS,
         orderBy: [{ [query.sort]: query.order }, { id: 'asc' }],
         ...pageArgs(query),
       }),
@@ -57,11 +57,11 @@ export class HubsService {
     return { items: rows.map(toHubDto), total, page: query.page, pageSize: query.pageSize };
   }
 
-  /** Returns one HUB with its facility ids; 404 if missing or deleted. */
+  /** Returns one HUB with its property ids; 404 if missing or deleted. */
   async get(id: string): Promise<Hub> {
     const row = await this.prisma.hub.findFirst({
       where: { id, deletedAt: null },
-      include: WITH_FACILITY_IDS,
+      include: WITH_PROPERTY_IDS,
     });
     if (!row) throw notFound('Hub', id);
     return toHubDto(row);
@@ -75,7 +75,7 @@ export class HubsService {
         await tx.hub.count({ where: { organizationId: input.organizationId, code: input.code } }),
         input.code,
       );
-      const created = await tx.hub.create({ data: input, include: WITH_FACILITY_IDS });
+      const created = await tx.hub.create({ data: input, include: WITH_PROPERTY_IDS });
       await this.audit.record(tx, {
         action: AuditAction.HUB_CREATED,
         entityType: ENTITY,
@@ -90,7 +90,7 @@ export class HubsService {
   async update(id: string, input: UpdateHubDto): Promise<Hub> {
     return this.prisma.$transaction(async (tx) => {
       const locked = await lockExistingUnit(tx, 'hubs', id, 'Hub');
-      const before = await tx.hub.findUniqueOrThrow({ where: { id }, include: WITH_FACILITY_IDS });
+      const before = await tx.hub.findUniqueOrThrow({ where: { id }, include: WITH_PROPERTY_IDS });
 
       if (input.code !== undefined && input.code !== before.code) {
         assertCodeFree(
@@ -104,7 +104,7 @@ export class HubsService {
         await lockActiveParent(tx, 'organizations', before.organizationId, 'Organization');
       }
 
-      const after = await tx.hub.update({ where: { id }, data: input, include: WITH_FACILITY_IDS });
+      const after = await tx.hub.update({ where: { id }, data: input, include: WITH_PROPERTY_IDS });
       await this.audit.record(tx, {
         action: AuditAction.HUB_UPDATED,
         entityType: ENTITY,
@@ -117,62 +117,62 @@ export class HubsService {
   }
 
   /**
-   * Replaces the facility set of a HUB (idempotent PUT semantics).
+   * Replaces the property set of a HUB (idempotent PUT semantics).
    *
-   * Every facility must be non-deleted and belong to the HUB's organization (a HUB never
+   * Every property must be non-deleted and belong to the HUB's organization (a HUB never
    * crosses organizations, which keeps HUB-based admin scopes inside one tenant).
-   * Facilities being newly added must also be ACTIVE; inactive facilities already in the
-   * HUB may stay, so deactivating a facility does not force editing its HUBs.
+   * Properties being newly added must also be ACTIVE; inactive properties already in the
+   * HUB may stay, so deactivating a property does not force editing its HUBs.
    */
-  async replaceFacilities(id: string, input: ReplaceHubFacilitiesDto): Promise<Hub> {
+  async replaceProperties(id: string, input: ReplaceHubPropertiesDto): Promise<Hub> {
     return this.prisma.$transaction(async (tx) => {
       await lockExistingUnit(tx, 'hubs', id, 'Hub');
-      const before = await tx.hub.findUniqueOrThrow({ where: { id }, include: WITH_FACILITY_IDS });
-      const currentIds = new Set(before.facilities.map((link) => link.facilityId));
-      const requestedIds = new Set(input.facilityIds);
+      const before = await tx.hub.findUniqueOrThrow({ where: { id }, include: WITH_PROPERTY_IDS });
+      const currentIds = new Set(before.properties.map((link) => link.propertyId));
+      const requestedIds = new Set(input.propertyIds);
 
-      await this.assertFacilitiesAssignable(
+      await this.assertPropertiesAssignable(
         tx,
         before.organizationId,
-        input.facilityIds,
+        input.propertyIds,
         currentIds,
       );
 
-      const removed = [...currentIds].filter((facilityId) => !requestedIds.has(facilityId));
-      const added = [...requestedIds].filter((facilityId) => !currentIds.has(facilityId));
+      const removed = [...currentIds].filter((propertyId) => !requestedIds.has(propertyId));
+      const added = [...requestedIds].filter((propertyId) => !currentIds.has(propertyId));
       if (removed.length > 0) {
-        await tx.hubFacility.deleteMany({ where: { hubId: id, facilityId: { in: removed } } });
+        await tx.hubProperty.deleteMany({ where: { hubId: id, propertyId: { in: removed } } });
       }
       if (added.length > 0) {
-        await tx.hubFacility.createMany({
-          data: added.map((facilityId) => ({ hubId: id, facilityId })),
+        await tx.hubProperty.createMany({
+          data: added.map((propertyId) => ({ hubId: id, propertyId })),
         });
       }
 
-      const after = await tx.hub.findUniqueOrThrow({ where: { id }, include: WITH_FACILITY_IDS });
+      const after = await tx.hub.findUniqueOrThrow({ where: { id }, include: WITH_PROPERTY_IDS });
       if (removed.length > 0 || added.length > 0) {
         await this.audit.record(tx, {
-          action: AuditAction.HUB_FACILITIES_REPLACED,
+          action: AuditAction.HUB_PROPERTIES_REPLACED,
           entityType: ENTITY,
           entityId: id,
-          before: { facilityIds: toHubDto(before).facilityIds },
-          after: { facilityIds: toHubDto(after).facilityIds, added, removed },
+          before: { propertyIds: toHubDto(before).propertyIds },
+          after: { propertyIds: toHubDto(after).propertyIds, added, removed },
         });
       }
       return toHubDto(after);
     });
   }
 
-  /** Soft-deletes a HUB and dissolves its facility memberships. */
+  /** Soft-deletes a HUB and dissolves its property memberships. */
   async remove(id: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await lockExistingUnit(tx, 'hubs', id, 'Hub');
-      const before = await tx.hub.findUniqueOrThrow({ where: { id }, include: WITH_FACILITY_IDS });
-      await tx.hubFacility.deleteMany({ where: { hubId: id } });
+      const before = await tx.hub.findUniqueOrThrow({ where: { id }, include: WITH_PROPERTY_IDS });
+      await tx.hubProperty.deleteMany({ where: { hubId: id } });
       const after = await tx.hub.update({
         where: { id },
         data: { deletedAt: new Date() },
-        include: WITH_FACILITY_IDS,
+        include: WITH_PROPERTY_IDS,
       });
       await this.audit.record(tx, {
         action: AuditAction.HUB_DELETED,
@@ -184,28 +184,28 @@ export class HubsService {
     });
   }
 
-  private async assertFacilitiesAssignable(
+  private async assertPropertiesAssignable(
     tx: PrismaTx,
     organizationId: string,
-    facilityIds: string[],
+    propertyIds: string[],
     currentIds: Set<string>,
   ): Promise<void> {
-    if (facilityIds.length === 0) return;
-    const facilities = await tx.facility.findMany({
-      where: { id: { in: facilityIds }, organizationId, deletedAt: null },
+    if (propertyIds.length === 0) return;
+    const properties = await tx.property.findMany({
+      where: { id: { in: propertyIds }, organizationId, deletedAt: null },
       select: { id: true, status: true },
     });
     const usable = new Set(
-      facilities
-        .filter((facility) => facility.status === 'ACTIVE' || currentIds.has(facility.id))
-        .map((facility) => facility.id),
+      properties
+        .filter((property) => property.status === 'ACTIVE' || currentIds.has(property.id))
+        .map((property) => property.id),
     );
-    const invalid = facilityIds.filter((facilityId) => !usable.has(facilityId));
+    const invalid = propertyIds.filter((propertyId) => !usable.has(propertyId));
     if (invalid.length > 0) {
       throw unprocessable(
-        ErrorCode.ORG_HUB_FACILITY_INVALID,
-        'Facilities must exist, be active and belong to the HUB organization',
-        { facilityIds: invalid },
+        ErrorCode.ORG_HUB_PROPERTY_INVALID,
+        'Properties must exist, be active and belong to the HUB organization',
+        { propertyIds: invalid },
       );
     }
   }

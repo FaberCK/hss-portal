@@ -8,11 +8,11 @@ const NODE = { id: true, name: true, code: true, status: true } as const;
 const LIVE = { where: { deletedAt: null }, orderBy: { name: 'asc' } } as const;
 
 /**
- * Builds `GET /org/tree`: Organization → Division → Facility → Department, plus each
- * organization's HUBs with their facility ids.
+ * Builds `GET /org/tree`: Organization → Division → Property → Department, plus each
+ * organization's HUBs with their property ids.
  *
  * Loaded with one nested query (Prisma batches it into a few SQL statements), which is
- * fine for the expected size (tens of divisions, hundreds of facilities). Inactive units
+ * fine for the expected size (tens of divisions, hundreds of properties). Inactive units
  * are included so administrators can see and re-activate them; deleted ones never are.
  * Phase 3 restricts the result to the caller's scope.
  */
@@ -34,7 +34,7 @@ export class OrgTreeService {
           ...LIVE,
           select: {
             ...NODE,
-            facilities: {
+            properties: {
               ...LIVE,
               select: { ...NODE, departments: { ...LIVE, select: NODE } },
             },
@@ -42,7 +42,7 @@ export class OrgTreeService {
         },
         hubs: {
           ...LIVE,
-          select: { ...NODE, facilities: { select: { facilityId: true } } },
+          select: { ...NODE, properties: { select: { propertyId: true } } },
         },
       },
     });
@@ -50,9 +50,9 @@ export class OrgTreeService {
     return {
       organizations: organizations.map((organization) => ({
         ...organization,
-        hubs: organization.hubs.map(({ facilities, ...hub }) => ({
+        hubs: organization.hubs.map(({ properties, ...hub }) => ({
           ...hub,
-          facilityIds: facilities.map((link) => link.facilityId).sort(),
+          propertyIds: properties.map((link) => link.propertyId).sort(),
         })),
       })),
     };

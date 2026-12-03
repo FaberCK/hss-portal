@@ -47,7 +47,7 @@ model Organization {
   deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
   divisions   Division[]
-  facilities  Facility[]
+  properties  Property[]
   departments Department[]
   hubs        Hub[]
   users       User[]
@@ -68,19 +68,19 @@ model Division {
   deletedAt      DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  facilities   Facility[]
+  properties   Property[]
 
   @@unique([organizationId, code])
   @@map("divisions")
 }
 
 /// Third level: a site (plant, warehouse, office) belonging to one division. Admin
-/// scopes are granted on facilities (directly or via HUBs).
-model Facility {
+/// scopes are granted on properties (directly or via HUBs).
+model Property {
   id             String     @id @default(uuid(7)) @db.Uuid
   divisionId     String     @map("division_id") @db.Uuid
   /// Denormalized from the division for cheap per-organization filtering and data
-  /// isolation; immutable because a facility cannot move between divisions.
+  /// isolation; immutable because a property cannot move between divisions.
   organizationId String     @map("organization_id") @db.Uuid
   name           String
   /// Unique within the division.
@@ -95,44 +95,44 @@ model Facility {
   division     Division      @relation(fields: [divisionId], references: [id], onDelete: Restrict)
   organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   departments  Department[]
-  hubs         HubFacility[]
+  hubs         HubProperty[]
 
   @@unique([divisionId, code])
   @@index([organizationId])
-  @@map("facilities")
+  @@map("properties")
 }
 
-/// Fourth level: an organizational department inside a facility.
+/// Fourth level: an organizational department inside a property.
 model Department {
   id                 String     @id @default(uuid(7)) @db.Uuid
-  facilityId         String     @map("facility_id") @db.Uuid
-  /// Denormalized from the facility (see Facility.organizationId).
+  propertyId         String     @map("property_id") @db.Uuid
+  /// Denormalized from the property (see Property.organizationId).
   organizationId     String     @map("organization_id") @db.Uuid
   /// Reserved for nested departments; unused in the MVP and always null.
   parentDepartmentId String?    @map("parent_department_id") @db.Uuid
   name               String
-  /// Unique within the facility.
+  /// Unique within the property.
   code               String
   status             UnitStatus @default(ACTIVE)
   createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt          DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
-  facility         Facility     @relation(fields: [facilityId], references: [id], onDelete: Restrict)
+  property         Property     @relation(fields: [propertyId], references: [id], onDelete: Restrict)
   organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   parentDepartment Department?  @relation("DepartmentTree", fields: [parentDepartmentId], references: [id], onDelete: Restrict)
   childDepartments Department[] @relation("DepartmentTree")
 
-  @@unique([facilityId, code])
+  @@unique([propertyId, code])
   @@index([organizationId])
   @@index([parentDepartmentId])
   @@map("departments")
 }
 
-/// Auxiliary, cross-cutting unit: a logical group of facilities (e.g. regional or
-/// operational), independent of the division tree. Facilities may come from different
+/// Auxiliary, cross-cutting unit: a logical group of properties (e.g. regional or
+/// operational), independent of the division tree. Properties may come from different
 /// divisions of the same organization. An Admin assigned to a HUB manages all its
-/// facilities.
+/// properties.
 model Hub {
   id             String     @id @default(uuid(7)) @db.Uuid
   organizationId String     @map("organization_id") @db.Uuid
@@ -146,25 +146,25 @@ model Hub {
   deletedAt      DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
   organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  facilities   HubFacility[]
+  properties   HubProperty[]
 
   @@unique([organizationId, code])
   @@map("hubs")
 }
 
-/// Membership of a facility in a HUB (M:N). Rows are real-deleted when a facility leaves
+/// Membership of a property in a HUB (M:N). Rows are real-deleted when a property leaves
 /// a HUB; the change itself is recorded in the audit log.
-model HubFacility {
+model HubProperty {
   hubId      String   @map("hub_id") @db.Uuid
-  facilityId String   @map("facility_id") @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   hub      Hub      @relation(fields: [hubId], references: [id], onDelete: Cascade)
-  facility Facility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
 
-  @@id([hubId, facilityId])
-  @@index([facilityId])
-  @@map("hub_facilities")
+  @@id([hubId, propertyId])
+  @@index([propertyId])
+  @@map("hub_properties")
 }
 
 /// Append-only record of every data change (plan.md section 6.2). Stores codes and

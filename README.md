@@ -1,7 +1,7 @@
 # Portal
 
 Company portal built in stages. Module 0 provides login, access management and the
-organizational structure (Organization → Division → Facility → Department, plus HUBs); business
+organizational structure (Organization → Division → Property → Department, plus HUBs); business
 subsystems plug in later. The full plan is in [plan.md](plan.md); conventions for contributors
 (human or AI) are in [CLAUDE.md](CLAUDE.md).
 
@@ -37,7 +37,7 @@ make check                                                     # lint, types, i1
 ```
 
 Database: `make migrate` applies migrations, `make seed` loads a demo structure (organization
-`ACME` with two divisions, four facilities, departments and two HUBs), `make db-reset` starts
+`ACME` with two divisions, four properties, departments and two HUBs), `make db-reset` starts
 over. The seed also creates the first Super Admin from `SEED_SUPERADMIN_EMAIL` /
 `SEED_SUPERADMIN_PASSWORD` (see `.env`); the first sign-in must change that password. Sign in
 with `POST /api/v1/auth/login` (Swagger at http://localhost:8080/api/docs; mutating requests

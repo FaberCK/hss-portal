@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { listQuerySchema } from '../common/pagination.js';
 import {
-  createFacilitySchema,
+  createPropertySchema,
   createOrganizationSchema,
-  replaceHubFacilitiesSchema,
+  replaceHubPropertiesSchema,
   unitCodeSchema,
 } from './org.schemas.js';
 
@@ -47,19 +47,19 @@ describe('createOrganizationSchema', () => {
   });
 });
 
-describe('createFacilitySchema', () => {
+describe('createPropertySchema', () => {
   it('requires a UUID parent', () => {
     expect(
-      createFacilitySchema.safeParse({ divisionId: 'not-a-uuid', name: 'F', code: 'F' }).success,
+      createPropertySchema.safeParse({ divisionId: 'not-a-uuid', name: 'F', code: 'F' }).success,
     ).toBe(false);
   });
 });
 
-describe('replaceHubFacilitiesSchema', () => {
-  it('rejects duplicate facility ids', () => {
+describe('replaceHubPropertiesSchema', () => {
+  it('rejects duplicate property ids', () => {
     const id = '0190c3b0-0000-7000-8000-000000000001';
-    expect(replaceHubFacilitiesSchema.safeParse({ facilityIds: [id, id] }).success).toBe(false);
-    expect(replaceHubFacilitiesSchema.safeParse({ facilityIds: [id] }).success).toBe(true);
+    expect(replaceHubPropertiesSchema.safeParse({ propertyIds: [id, id] }).success).toBe(false);
+    expect(replaceHubPropertiesSchema.safeParse({ propertyIds: [id] }).success).toBe(true);
   });
 });
 

@@ -51,7 +51,7 @@ describe('Org units CRUD (e2e)', () => {
       listFilter: (ids) => `organizationId=${ids.organization}`,
     },
     {
-      path: 'facilities',
+      path: 'properties',
       create: (ids) => ({
         divisionId: ids.division,
         code: 'wro',
@@ -69,14 +69,14 @@ describe('Org units CRUD (e2e)', () => {
     },
     {
       path: 'departments',
-      create: (ids) => ({ facilityId: ids.facility, code: 'it', name: 'IT' }),
+      create: (ids) => ({ propertyId: ids.property, code: 'it', name: 'IT' }),
       expectOnCreate: (ids) => ({
         code: 'IT',
-        facilityId: ids.facility,
+        propertyId: ids.property,
         organizationId: ids.organization,
       }),
       update: { name: 'Information Technology' },
-      listFilter: (ids) => `facilityId=${ids.facility}`,
+      listFilter: (ids) => `propertyId=${ids.property}`,
     },
     {
       path: 'hubs',
@@ -84,7 +84,7 @@ describe('Org units CRUD (e2e)', () => {
       expectOnCreate: (ids) => ({
         code: 'OPS',
         organizationId: ids.organization,
-        facilityIds: [],
+        propertyIds: [],
       }),
       update: { description: 'Shared operations' },
       listFilter: (ids) => `organizationId=${ids.organization}`,
@@ -96,7 +96,7 @@ describe('Org units CRUD (e2e)', () => {
     const ids = {
       organization: chain.organization.id,
       division: chain.division.id,
-      facility: chain.facility.id,
+      property: chain.property.id,
     };
 
     const created = await t.http().post(`${V1}/${c.path}`).send(c.create(ids)).expect(201);
@@ -173,30 +173,30 @@ describe('Org units CRUD (e2e)', () => {
     expect(search.body.items.map((d: { code: string }) => d.code)).toEqual(['Z']);
   });
 
-  it('facilities can be filtered by HUB', async () => {
-    const { organization, division, facility } = await fx.chain();
-    const other = await fx.facility(division.id);
+  it('properties can be filtered by HUB', async () => {
+    const { organization, division, property } = await fx.chain();
+    const other = await fx.property(division.id);
     const hub = await fx.hub(organization.id);
     await t
       .http()
-      .put(`${V1}/hubs/${hub.id}/facilities`)
-      .send({ facilityIds: [facility.id] })
+      .put(`${V1}/hubs/${hub.id}/properties`)
+      .send({ propertyIds: [property.id] })
       .expect(200);
 
-    const res = await t.http().get(`${V1}/facilities?hubId=${hub.id}`).expect(200);
-    expect(res.body.items.map((f: { id: string }) => f.id)).toEqual([facility.id]);
+    const res = await t.http().get(`${V1}/properties?hubId=${hub.id}`).expect(200);
+    expect(res.body.items.map((f: { id: string }) => f.id)).toEqual([property.id]);
     expect(res.body.items.map((f: { id: string }) => f.id)).not.toContain(other.id);
   });
 
   it('unknown id is a 404 with the standard body', async () => {
     const res = await t
       .http()
-      .get(`${V1}/facilities/0190a000-0000-7000-8000-000000000000`)
+      .get(`${V1}/properties/0190a000-0000-7000-8000-000000000000`)
       .expect(404);
     expect(res.body).toEqual({
       code: 'NOT_FOUND',
       message: expect.any(String),
-      details: { entity: 'Facility', id: '0190a000-0000-7000-8000-000000000000' },
+      details: { entity: 'Property', id: '0190a000-0000-7000-8000-000000000000' },
     });
   });
 });

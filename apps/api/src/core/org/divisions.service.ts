@@ -23,7 +23,7 @@ import { toDivisionDto } from './org.mappers.js';
 
 const ENTITY = 'DIVISION';
 
-/** Divisions: children of an organization, parents of facilities. */
+/** Divisions: children of an organization, parents of properties. */
 @Injectable()
 export class DivisionsService {
   constructor(
@@ -94,7 +94,7 @@ export class DivisionsService {
       }
       if (isTransition(locked.status, input.status, 'INACTIVE')) {
         assertNoActiveChildren({
-          facilities: await tx.facility.count({
+          properties: await tx.property.count({
             where: { divisionId: id, deletedAt: null, status: 'ACTIVE' },
           }),
         });
@@ -115,12 +115,12 @@ export class DivisionsService {
     });
   }
 
-  /** Soft-deletes a division without facilities. */
+  /** Soft-deletes a division without properties. */
   async remove(id: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await lockExistingUnit(tx, 'divisions', id, 'Division');
       assertNoChildren({
-        facilities: await tx.facility.count({ where: { divisionId: id, deletedAt: null } }),
+        properties: await tx.property.count({ where: { divisionId: id, deletedAt: null } }),
       });
       const before = await tx.division.findUniqueOrThrow({ where: { id } });
       const after = await tx.division.update({ where: { id }, data: { deletedAt: new Date() } });

@@ -81,7 +81,7 @@ export async function createTestApp(): Promise<TestApp> {
 /** Empties every table and the test Redis database, forgets captured mail, signs out. */
 export async function resetState(t: TestApp): Promise<void> {
   await t.prisma.$executeRawUnsafe(
-    `TRUNCATE TABLE hub_facilities, hubs, departments, facilities, divisions, audit_logs,
+    `TRUNCATE TABLE hub_properties, hubs, departments, properties, divisions, audit_logs,
        sessions, password_reset_tokens, invitations, users, organizations CASCADE`,
   );
   await t.redis.flushdb();

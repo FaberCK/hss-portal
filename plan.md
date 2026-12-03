@@ -12,7 +12,7 @@ Build the foundation of a web portal on which business subsystems will be added 
 **Module 0 covers:**
 
 1. Login / logout / password recovery.
-2. Management of the organizational structure: **Organization → Division → Facility → Department**, plus the auxiliary unit **HUB**.
+2. Management of the organizational structure: **Organization → Division → Property → Department**, plus the auxiliary unit **HUB**.
 3. Management of users and their permissions (portal roles + assignment to scopes).
 4. A **subsystem registry** and a per-subsystem permission mechanism (empty "slots" for future modules).
 5. **Multilanguage (i18n) support across the whole portal** (see section 9).
@@ -38,14 +38,14 @@ Build the foundation of a web portal on which business subsystems will be added 
 | Role | Description | Scope of action |
 |---|---|---|
 | `SUPER_ADMIN` | Manages the whole portal | Entire structure, all users, subsystem registry, settings, audit |
-| `ADMIN` | Manages assigned units | Only Facilities and/or HUBs assigned in `admin_scopes` (+ their Departments and users) |
+| `ADMIN` | Manages assigned units | Only Properties and/or HUBs assigned in `admin_scopes` (+ their Departments and users) |
 | `USER` | Regular user | Can log in to the portal; receives permissions **per subsystem** (section 7) |
 
 ### Assumptions about ADMIN (to be confirmed – see section 15)
 
-- Can: edit data of own Facilities, create/edit/deactivate **Departments** in own Facilities, create and edit users assigned to own Facilities, grant them access to subsystems **within the Admin's own scope**.
-- Cannot: create/delete Organizations, Divisions, Facilities and HUBs; assign the `ADMIN`/`SUPER_ADMIN` role; act outside own scope (including via hand-crafted API calls).
-- An Admin's scope = union of: Facilities assigned directly + Facilities belonging to assigned HUBs.
+- Can: edit data of own Properties, create/edit/deactivate **Departments** in own Properties, create and edit users assigned to own Properties, grant them access to subsystems **within the Admin's own scope**.
+- Cannot: create/delete Organizations, Divisions, Properties and HUBs; assign the `ADMIN`/`SUPER_ADMIN` role; act outside own scope (including via hand-crafted API calls).
+- An Admin's scope = union of: Properties assigned directly + Properties belonging to assigned HUBs.
 
 ---
 
@@ -111,7 +111,7 @@ portal/
 │  │     ├─ core/                # core modules (Module 0)
 │  │     │  ├─ auth/
 │  │     │  ├─ users/
-│  │     │  ├─ org/              # organizations, divisions, facilities, departments, hubs
+│  │     │  ├─ org/              # organizations, divisions, properties, departments, hubs
 │  │     │  ├─ access/           # AccessService (scope and permission resolution)
 │  │     │  ├─ subsystems/       # subsystem registry + per-subsystem roles/permissions
 │  │     │  └─ audit/
@@ -170,7 +170,7 @@ export interface SubsystemManifest {
 
 - A subsystem module registers its manifest at startup (`SubsystemRegistry.register(manifest)`); the core synchronizes it with the `subsystems`, `subsystem_permissions` and `subsystem_roles` tables.
 - Subsystem endpoints are protected with a decorator:
-  `@RequireSubsystemPermission('warehouse', 'stock.read', { scopeFrom: 'facilityId' })`.
+  `@RequireSubsystemPermission('warehouse', 'stock.read', { scopeFrom: 'propertyId' })`.
 - A subsystem **does not implement its own login** – it uses the portal session and `AccessService`.
 - A subsystem **ships its own translations** (own namespace) – see section 9.
 
@@ -190,16 +190,16 @@ Conventions: `id` = UUID v7 (or cuid2), `createdAt`, `updatedAt`, soft-delete (`
 |---|---|---|
 | `organizations` | name, code (unique), status, default_locale, default_timezone | Ready for multiple organizations (multi-org); UI for a single one at the start |
 | `divisions` | organization_id, name, code, status | `unique(organization_id, code)` |
-| `facilities` | division_id, name, code, address, status | `unique(division_id, code)` |
-| `departments` | facility_id, name, code, status, parent_department_id (nullable, **unused in MVP**) | `unique(facility_id, code)` |
+| `properties` | division_id, name, code, address, status | `unique(division_id, code)` |
+| `departments` | property_id, name, code, status, parent_department_id (nullable, **unused in MVP**) | `unique(property_id, code)` |
 | `hubs` | organization_id, name, code, description, status | **Auxiliary**, cross-cutting unit |
-| `hub_facilities` | hub_id, facility_id | M:N – a HUB groups Facilities (also from different Divisions) |
+| `hub_properties` | hub_id, property_id | M:N – a HUB groups Properties (also from different Divisions) |
 
-Auxiliary denormalization: keep `organization_id` in `departments` and `facilities` (easier filtering and data isolation).
+Auxiliary denormalization: keep `organization_id` in `departments` and `properties` (easier filtering and data isolation).
 
-> **Assumption about HUB:** a HUB is a logical grouping of Facilities (e.g. regional/operational), independent of the Division tree. Assigning an Admin to a HUB gives them the scope of all Facilities of that HUB. If a HUB should work differently – see section 15.
+> **Assumption about HUB:** a HUB is a logical grouping of Properties (e.g. regional/operational), independent of the Division tree. Assigning an Admin to a HUB gives them the scope of all Properties of that HUB. If a HUB should work differently – see section 15.
 
-> **Names of units** (organization/division/facility/department/hub names) are stored as plain data in a single language in MVP. The model must not block adding translatable names later (e.g. a `*_translations` table) – record this as a possible extension in `docs/ideas.md`.
+> **Names of units** (organization/division/property/department/hub names) are stored as plain data in a single language in MVP. The model must not block adding translatable names later (e.g. a `*_translations` table) – record this as a possible extension in `docs/ideas.md`.
 
 ### 6.2. Users and access
 
@@ -207,7 +207,7 @@ Auxiliary denormalization: keep `organization_id` in `departments` and `faciliti
 |---|---|---|
 | `users` | email (unique, lower), password_hash, first_name, last_name, phone?, status (`INVITED`/`ACTIVE`/`DISABLED`/`LOCKED`), global_role (`SUPER_ADMIN`/`ADMIN`/`USER`), organization_id, **locale**, **timezone**, must_change_password, failed_login_count, locked_until, last_login_at, password_changed_at | `locale` = user's preferred UI/e-mail language (nullable → falls back to organization default) |
 | `user_department_memberships` | user_id, department_id, is_primary, position? | "Where the user works"; may belong to many Departments |
-| `admin_scopes` | user_id, scope_type (`FACILITY`/`HUB`), scope_id | Management scope for the `ADMIN` role |
+| `admin_scopes` | user_id, scope_type (`PROPERTY`/`HUB`), scope_id | Management scope for the `ADMIN` role |
 | `sessions` | user_id, refresh_token_hash, user_agent, ip, expires_at, revoked_at, rotated_from_id | Rotation + reuse detection |
 | `password_reset_tokens` | user_id, token_hash, expires_at, used_at | Single use, short TTL |
 | `invitations` | email, token_hash, invited_by, expires_at, accepted_at, locale | Invitations with password setup; e-mail sent in the invitee's locale |
@@ -221,9 +221,9 @@ Auxiliary denormalization: keep `organization_id` in `departments` and `faciliti
 | `subsystem_permissions` | subsystem_id, code, name_key, description_key (`unique(subsystem_id, code)`) |
 | `subsystem_roles` | subsystem_id, code, name_key, is_system (`unique(subsystem_id, code)`) |
 | `subsystem_role_permissions` | role_id, permission_id |
-| `user_subsystem_grants` | user_id, subsystem_id, role_id, scope_type (`ORGANIZATION`/`DIVISION`/`FACILITY`/`HUB`/`DEPARTMENT`), scope_id, granted_by, granted_at, expires_at? |
+| `user_subsystem_grants` | user_id, subsystem_id, role_id, scope_type (`ORGANIZATION`/`DIVISION`/`PROPERTY`/`HUB`/`DEPARTMENT`), scope_id, granted_by, granted_at, expires_at? |
 
-Meaning of `user_subsystem_grants`: "User X has role R in subsystem Y **within scope** Z". A scope works downwards through the tree (a grant on a Division covers its Facilities and Departments; a grant on a HUB covers its Facilities and their Departments).
+Meaning of `user_subsystem_grants`: "User X has role R in subsystem Y **within scope** Z". A scope works downwards through the tree (a grant on a Division covers its Properties and Departments; a grant on a HUB covers its Properties and their Departments).
 
 ---
 
@@ -233,15 +233,15 @@ Meaning of `user_subsystem_grants`: "User X has role R in subsystem Y **within s
 2. **Subsystem level:** `USER` (and an Admin acting as a subsystem user) has permissions resulting from `user_subsystem_grants`. Without a grant the subsystem is invisible and inaccessible (`403`).
 3. **`SUPER_ADMIN`** has full access to portal administration; access to subsystem business data still comes from grants (separation of administration from data) – *to be confirmed, section 15*.
 4. **`AccessService`** (the only place for this logic):
-   - `getManagedFacilityIds(user)` – Facilities managed by an Admin (direct + via HUBs),
+   - `getManagedPropertyIds(user)` – Properties managed by an Admin (direct + via HUBs),
    - `canManage(user, entityType, entityId)` – whether the user can manage the given unit,
-   - `resolveScopeFacilities(scopeType, scopeId)` – expands a scope into a set of Facilities,
+   - `resolveScopeProperties(scopeType, scopeId)` – expands a scope into a set of Properties,
    - `hasPermission(user, subsystemKey, permissionCode, target?)` – evaluates grants including downward inheritance,
    - `getEffectiveAccess(user)` – DTO for `/api/me/access`.
    - Results cached in Redis (per user), **invalidated** on every change to structure/grants/scopes.
-5. **NestJS guards:** `JwtAuthGuard` (global), `RolesGuard` (`@Roles('SUPER_ADMIN')`), `ScopeGuard` (`@ManagedScope('facility', 'param:id')`), `SubsystemPermissionGuard`.
+5. **NestJS guards:** `JwtAuthGuard` (global), `RolesGuard` (`@Roles('SUPER_ADMIN')`), `ScopeGuard` (`@ManagedScope('property', 'param:id')`), `SubsystemPermissionGuard`.
 6. **Least privilege** and **deny by default**: an endpoint without an authorization decorator must be detected by a test (a test asserting that every route has an explicit policy – `@Public()` or a role/permission requirement).
-7. All lists (e.g. users, Facilities) are filtered **in the database query** according to the caller's scope – not in the UI.
+7. All lists (e.g. users, Properties) are filtered **in the database query** according to the caller's scope – not in the UI.
 
 ---
 
@@ -303,9 +303,9 @@ The final portal **must be multilanguage**. This is a foundational requirement: 
 | Profile | `GET /me`, `PATCH /me` (incl. `locale`, `timezone`), `GET /me/access`, `GET /me/sessions`, `DELETE /me/sessions/:id` | logged in |
 | Organizations | `GET/POST /organizations`, `GET/PATCH/DELETE /organizations/:id` | SUPER_ADMIN |
 | Divisions | `GET/POST /divisions`, `GET/PATCH/DELETE /divisions/:id` | SUPER_ADMIN (read: ADMIN in scope) |
-| Facilities | `GET/POST /facilities`, `GET/PATCH/DELETE /facilities/:id` | SUPER_ADMIN (write); ADMIN (read + edit own) |
-| Departments | `GET/POST /departments`, `GET/PATCH/DELETE /departments/:id` | SUPER_ADMIN; ADMIN in own Facilities |
-| HUBs | `GET/POST /hubs`, `GET/PATCH/DELETE /hubs/:id`, `PUT /hubs/:id/facilities` | SUPER_ADMIN (write); ADMIN (read own) |
+| Properties | `GET/POST /properties`, `GET/PATCH/DELETE /properties/:id` | SUPER_ADMIN (write); ADMIN (read + edit own) |
+| Departments | `GET/POST /departments`, `GET/PATCH/DELETE /departments/:id` | SUPER_ADMIN; ADMIN in own Properties |
+| HUBs | `GET/POST /hubs`, `GET/PATCH/DELETE /hubs/:id`, `PUT /hubs/:id/properties` | SUPER_ADMIN (write); ADMIN (read own) |
 | Structure tree | `GET /org/tree` (filtered by scope) | SUPER_ADMIN / ADMIN |
 | Users | `GET/POST /users`, `GET/PATCH /users/:id`, `POST /users/:id/disable`, `/enable`, `/reset-password`, `/invite` | SUPER_ADMIN; ADMIN in scope |
 | Admin scopes | `GET/PUT /users/:id/admin-scopes` | SUPER_ADMIN |
@@ -330,8 +330,8 @@ Common: pagination (cursor/offset), sorting, search, consistent error format (`{
 - Profile: data, **language and timezone preferences**, password change, active sessions.
 
 **Admin panel (`/admin`)** – visible to `ADMIN` and `SUPER_ADMIN`, content filtered by scope
-- **Structure:** tree Organization → Division → Facility → Department with add/edit/deactivate actions; separate **HUBs** tab (list + assigning Facilities).
-- **Users:** list with filters (status, role, Facility/Department), user form (incl. preferred language), assignments to Departments, Admin scopes (Super Admin only), **subsystem access matrix** (subsystem × role × scope).
+- **Structure:** tree Organization → Division → Property → Department with add/edit/deactivate actions; separate **HUBs** tab (list + assigning Properties).
+- **Users:** list with filters (status, role, Property/Department), user form (incl. preferred language), assignments to Departments, Admin scopes (Super Admin only), **subsystem access matrix** (subsystem × role × scope).
 - **Subsystems:** list of registered subsystems, status, catalog of permissions and roles (read-only preview).
 - **Audit:** table of events with filters (event types rendered via translated labels).
 
@@ -386,7 +386,7 @@ Each phase ends with: a working `docker compose up`, green tests, a commit (Conv
 
 ### Phase 1 – Database and organizational structure (backend)
 - [x] Prisma schema (section 6.1) with English `///` comments, migrations, demo-structure seed (dev, English names).
-- [x] `org` module: CRUD for Organization/Division/Facility/Department/HUB + `hub_facilities`, `GET /org/tree`.
+- [x] `org` module: CRUD for Organization/Division/Property/Department/HUB + `hub_properties`, `GET /org/tree`.
 - [x] Integrity validations (unique codes, no deletion of units with active children – cascading deactivation or a block).
 - [x] Soft-delete, change audit (interceptor).
 - **Acceptance:** e2e tests of CRUD and integrity rules; Swagger describes all endpoints; all exported symbols have English doc comments.
@@ -403,7 +403,7 @@ Each phase ends with: a working `docker compose up`, green tests, a commit (Conv
 - [ ] `AccessService`, `admin_scopes`, guards (`RolesGuard`, `ScopeGuard`), cache + invalidation in Redis.
 - [ ] List filtering by scope, user endpoints with Admin restrictions.
 - [ ] Test "every route has an explicit access policy".
-- **Acceptance:** test matrix: SUPER_ADMIN / ADMIN (Facility, HUB, out of scope) / USER × operations → expected `200/403/404`.
+- **Acceptance:** test matrix: SUPER_ADMIN / ADMIN (Property, HUB, out of scope) / USER × operations → expected `200/403/404`.
 
 ### Phase 4 – Subsystem registry and grants (backend)
 - [ ] `SubsystemRegistry`, `SubsystemManifest` contract (i18n-key based), DB synchronization.
@@ -447,12 +447,12 @@ Each phase ends with: a working `docker compose up`, green tests, a commit (Conv
 
 Adopt the stated defaults until the project owner decides otherwise (record them in the "Decision log"), but **flag them after Phase 1**:
 
-1. **HUB** – is it a grouping of Facilities (assumed), or an independent parent/parallel unit with its own Departments?
-   - **Decided 2026-12-02:** a grouping of Facilities of one organization (as built in Phase 1).
+1. **HUB** – is it a grouping of Properties (assumed), or an independent parent/parallel unit with its own Departments?
+   - **Decided 2026-12-02:** a grouping of Properties of one organization (as built in Phase 1).
 2. **Multiple organizations** – does the portal serve several independent Organizations (the model allows it; the UI defaults to one)?
    - **Decided 2026-12-02:** one organization in the UI; the model stays multi-org ready.
-3. **Admin permissions scope** – can an Admin create Facilities/HUBs and grant the Admin role (default: no)?
-   - **Decided 2026-12-02:** no. Only SUPER_ADMIN creates Facilities/HUBs and grants the ADMIN role.
+3. **Admin permissions scope** – can an Admin create Properties/HUBs and grant the Admin role (default: no)?
+   - **Decided 2026-12-02:** no. Only SUPER_ADMIN creates Properties/HUBs and grants the ADMIN role.
 4. **User membership** – must a user belong to at least one Department (default: no, optional)?
    - **Decided 2026-12-02:** optional.
 5. **Super Admin access to subsystem data** – does it come from grants only (default: yes) or is it automatically full?
@@ -467,7 +467,7 @@ Adopt the stated defaults until the project owner decides otherwise (record them
    - **Open** (needed by Phase 7): audit logs kept indefinitely and sessions per section 8 until decided; no purge jobs yet.
 10. **VPS parameters** – RAM/CPU/disk (affects container limits and backup strategy).
    - **Open** (needed by Phase 7): container limits and backups are sized when the VPS is known.
-11. **Languages** – besides `en` and `pl`, which languages are planned and who provides translations? Which locale is the default? Should unit names (Division/Facility/Department/HUB) be translatable?
+11. **Languages** – besides `en` and `pl`, which languages are planned and who provides translations? Which locale is the default? Should unit names (Division/Property/Department/HUB) be translatable?
    - **Decided 2026-12-02:** `en` + `pl`; `en` is the default/fallback (an organization may default to `pl`); unit names stay single-language (translatable names in docs/ideas.md).
 
 ---
@@ -511,9 +511,9 @@ _(Claude Code fills this in as it goes: date – decision – rationale.)_
 - 2026-12-02 – **Prisma 7** with the `prisma-client` generator (ESM output in `apps/api/src/generated`, git-ignored, generated on `postinstall`) and the `@prisma/adapter-pg` driver adapter; config in `prisma.config.ts`. `prisma` is a runtime dependency so the API image can run `prisma migrate deploy`.
 - 2026-12-02 – **IDs are UUID v7** (`uuid(7)`, time-ordered, good index locality); timestamps are `timestamptz(3)`.
 - 2026-12-02 – **Integrity policy: block, not cascade.** Delete is refused while non-deleted children exist (409 `ORG_UNIT_HAS_CHILDREN`); deactivation is refused while active children exist (409 `ORG_UNIT_HAS_ACTIVE_CHILDREN`); creating or re-activating a unit needs an active parent (422 `ORG_PARENT_NOT_FOUND` / 409 `ORG_PARENT_INACTIVE`). Explicit bottom-up changes are easier to reason about and audit than silent cascades. Parent rows are locked (`SELECT … FOR UPDATE`) so concurrent child creation and parent deletion cannot leave orphans.
-- 2026-12-02 – **Units do not move between parents** (parent ids are not updatable). Moving a facility would silently change Admin scopes (Phase 3); if needed it becomes an explicit operation (docs/ideas.md).
+- 2026-12-02 – **Units do not move between parents** (parent ids are not updatable). Moving a property would silently change Admin scopes (Phase 3); if needed it becomes an explicit operation (docs/ideas.md).
 - 2026-12-02 – **Codes are unique including soft-deleted rows** (plain unique indexes; Prisma has no partial indexes). A deleted unit's code stays reserved, which also keeps audit history unambiguous. Codes are normalized to upper case.
-- 2026-12-02 – **HUB rules**: a HUB groups facilities of its own organization only; newly added facilities must be ACTIVE, inactive members may stay; `PUT /hubs/:id/facilities` replaces the whole set. Deleting a facility removes its HUB links; deleting a HUB dissolves its links (both audited).
+- 2026-12-02 – **HUB rules**: a HUB groups properties of its own organization only; newly added properties must be ACTIVE, inactive members may stay; `PUT /hubs/:id/properties` replaces the whole set. Deleting a property removes its HUB links; deleting a HUB dissolves its links (both audited).
 - 2026-12-02 – **Audit written in the same transaction as the change** by `AuditService`, with before/after snapshots. The "interceptor" part is `RequestContextInterceptor`, which captures actor/IP/User-Agent in AsyncLocalStorage; an interceptor alone could not see the before-state or guarantee atomicity.
 - 2026-12-02 – **Zod DTOs without nestjs-zod** (its peers stop at Nest 11): a small `createZodDto` + global `ZodValidationPipe`, and OpenAPI schemas generated with `z.toJSONSchema()` through Swagger's `_OPENAPI_METADATA_FACTORY`. Schemas live in `packages/shared` for reuse by the web.
 - 2026-12-02 – **One error format** `{ code, message, details }` from a global exception filter; Prisma unique/not-found errors are mapped to `CONFLICT`/`NOT_FOUND`, unknown errors to `INTERNAL_ERROR` (logged, never leaked).
@@ -522,7 +522,7 @@ _(Claude Code fills this in as it goes: date – decision – rationale.)_
 - 2026-12-02 – **Readiness** `/api/health/ready` checks PostgreSQL and Redis with a 2 s timeout each, 503 `SERVICE_UNAVAILABLE` with per-dependency status otherwise; liveness stays dependency-free.
 - 2026-12-02 – **E2E tests use a separate `<db>_test` database** (created and migrated by Vitest global setup, truncated between tests, files run sequentially); the dev database is never touched.
 - 2026-12-02 – **Migrations in production** run as a one-off `migrate` service from the API image before the API starts.
-- 2026-12-02 – **Section 15 answered by the project owner** (Q1–Q7, Q11; all plan defaults confirmed): HUB = grouping of facilities; single organization in the UI on a multi-org model; ADMIN cannot create structure or grant ADMIN; department membership optional; SUPER_ADMIN reaches subsystem data only through grants; accounts by invitation only; MFA/SSO deferred with a seam in the auth code; `en` default + `pl`, unit names untranslated. Q8–Q10 (branding, retention, VPS) stay open until Phase 7.
+- 2026-12-02 – **Section 15 answered by the project owner** (Q1–Q7, Q11; all plan defaults confirmed): HUB = grouping of properties; single organization in the UI on a multi-org model; ADMIN cannot create structure or grant ADMIN; department membership optional; SUPER_ADMIN reaches subsystem data only through grants; accounts by invitation only; MFA/SSO deferred with a seam in the auth code; `en` default + `pl`, unit names untranslated. Q8–Q10 (branding, retention, VPS) stay open until Phase 7.
 - 2026-12-02 – **Phase 2 completed.** Security headers (§8) stay with Phase 7 (Caddy); MFA/SSO seams are documented in docs/ideas.md rather than built as empty interfaces (owner deferred MFA/SSO).
 - 2026-12-02 – **Session cookies**: `access_token` = HS256 JWT (`iss` portal-api, `aud` portal, `sub` user, `sid` session family), 15 min, `Path=/`; `refresh_token` = opaque 256-bit random value stored as SHA-256, `Path=/api/v1/auth`, 14 days sliding. Both `HttpOnly; SameSite=Lax`, `Secure` in production. The JWT is never trusted alone: every request loads the live session family and user, so logout, disable and password changes take effect immediately (one indexed query; Redis caching is an idea).
 - 2026-12-02 – **Refresh rotation**: one `sessions` row per refresh token, grouped by `family_id`; rotation atomically claims the row (`UPDATE … WHERE revoked_at IS NULL`), so two concurrent refreshes cannot both win. Presenting a rotated token revokes the whole family (`REUSE_DETECTED`, audited, 401 `AUTH_REFRESH_REUSED`). No grace period for concurrent tabs yet (docs/ideas.md).
@@ -535,3 +535,4 @@ _(Claude Code fills this in as it goes: date – decision – rationale.)_
 - 2026-12-02 – **Mail after commit**: invitation mail is sent after the user row is committed; a failure answers 503 with `details.userId` and the admin re-sends with `POST /users/:id/invite`. Anti-enumeration mails (reset, lockout) are fire-and-forget. Templates are ICU catalogs in `apps/api/src/i18n/<locale>/mail.json`, locale = user → organization → `DEFAULT_LOCALE`; one shared layout, all interpolated values HTML-escaped. `nodemailer` behind a `MailTransport` interface.
 - 2026-12-02 – **Last active SUPER_ADMIN is protected** (demote/disable refused, all Super Admin rows locked `FOR UPDATE`); administrators cannot change their own role or disable themselves. Production seeds the first Super Admin in the `migrate` service after `migrate deploy` (idempotent, `must_change_password`).
 - 2026-12-02 – **Fastify body parsing**: the app is created with `bodyParser: false` and `configureApp()` registers a JSON parser that treats an empty body as "no body" (browsers send `Content-Type: application/json` with an empty `POST /auth/refresh`) and otherwise delegates to Fastify's parser (prototype-poisoning protection kept).
+- 2026-12-03 – **"Facility" renamed to "Property" everywhere** (owner decision): models, tables (`properties`, `hub_properties`), columns (`property_id`), API routes (`/api/v1/properties`, `propertyIds`), error/audit codes (`ORG_HUB_PROPERTY_INVALID`, `property.*`, `hub.properties_replaced`), schemas, seed, tests and docs. Done before Phase 3 so scopes and the frontend start with the final term. Migration `20261203090000_rename_facility_to_property` renames in place (no data loss) and rewrites existing audit `action`/`entity_type` values; JSON snapshots stay as recorded. Earlier log entries were updated to the new term.

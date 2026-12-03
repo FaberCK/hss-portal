@@ -47,20 +47,20 @@ export class OrgFixtures {
     });
   }
 
-  /** Creates an active facility. */
-  facility(divisionId: string, overrides: Body = {}): Promise<Body & { id: string }> {
-    return this.post('facilities', {
+  /** Creates an active property. */
+  property(divisionId: string, overrides: Body = {}): Promise<Body & { id: string }> {
+    return this.post('properties', {
       divisionId,
-      code: this.next('FAC'),
-      name: 'Test facility',
+      code: this.next('PROP'),
+      name: 'Test property',
       ...overrides,
     });
   }
 
   /** Creates an active department. */
-  department(facilityId: string, overrides: Body = {}): Promise<Body & { id: string }> {
+  department(propertyId: string, overrides: Body = {}): Promise<Body & { id: string }> {
     return this.post('departments', {
-      facilityId,
+      propertyId,
       code: this.next('DEP'),
       name: 'Test department',
       ...overrides,
@@ -77,17 +77,17 @@ export class OrgFixtures {
     });
   }
 
-  /** Organization → division → facility → department chain. */
+  /** Organization → division → property → department chain. */
   async chain(): Promise<{
     organization: Body & { id: string };
     division: Body & { id: string };
-    facility: Body & { id: string };
+    property: Body & { id: string };
     department: Body & { id: string };
   }> {
     const organization = await this.organization();
     const division = await this.division(organization.id);
-    const facility = await this.facility(division.id);
-    const department = await this.department(facility.id);
-    return { organization, division, facility, department };
+    const property = await this.property(division.id);
+    const department = await this.department(property.id);
+    return { organization, division, property, department };
   }
 }

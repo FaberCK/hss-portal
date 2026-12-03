@@ -12,7 +12,7 @@ plan.md, add to its Decision log, commit (Conventional Commits), report.
 - Phase 2 (users, auth, sessions, localized mail, `/me`) – done.
 - Next: Phase 3 (authorization and scopes): `AccessService`, `admin_scopes`, replace the
   temporary `RolePolicyGuard`.
-- plan.md §15 answered (2026-12-02): HUB = facility group; one org in UI; ADMIN cannot create
+- plan.md §15 answered (2026-12-02): HUB = property group; one org in UI; ADMIN cannot create
   structure or grant ADMIN; department membership optional; SUPER_ADMIN sees subsystem data
   only via grants; invitation-only accounts; no MFA/SSO in Module 0; `en` default + `pl`.
   Q8–Q10 (branding, retention, VPS) open until Phase 7.

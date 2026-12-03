@@ -5,27 +5,27 @@
 import {
   createDepartmentSchema,
   createDivisionSchema,
-  createFacilitySchema,
+  createPropertySchema,
   createHubSchema,
   createOrganizationSchema,
   departmentSchema,
   divisionSchema,
-  facilitySchema,
+  propertySchema,
   hubSchema,
   idParamSchema,
   listDepartmentsQuerySchema,
   listDivisionsQuerySchema,
-  listFacilitiesQuerySchema,
+  listPropertiesQuerySchema,
   listHubsQuerySchema,
   listOrganizationsQuerySchema,
   organizationSchema,
   orgTreeQuerySchema,
   orgTreeSchema,
   paginatedSchema,
-  replaceHubFacilitiesSchema,
+  replaceHubPropertiesSchema,
   updateDepartmentSchema,
   updateDivisionSchema,
-  updateFacilitySchema,
+  updatePropertySchema,
   updateHubSchema,
   updateOrganizationSchema,
 } from '@portal/shared';
@@ -59,16 +59,16 @@ export class DivisionDto extends createZodDto(divisionSchema, 'output') {}
 /** Page of divisions. */
 export class DivisionPageDto extends createZodDto(paginatedSchema(divisionSchema), 'output') {}
 
-/** Body of `POST /facilities`. */
-export class CreateFacilityDto extends createZodDto(createFacilitySchema) {}
-/** Body of `PATCH /facilities/:id`. */
-export class UpdateFacilityDto extends createZodDto(updateFacilitySchema) {}
-/** Query of `GET /facilities`. */
-export class ListFacilitiesQueryDto extends createZodDto(listFacilitiesQuerySchema) {}
-/** Facility response. */
-export class FacilityDto extends createZodDto(facilitySchema, 'output') {}
-/** Page of facilities. */
-export class FacilityPageDto extends createZodDto(paginatedSchema(facilitySchema), 'output') {}
+/** Body of `POST /properties`. */
+export class CreatePropertyDto extends createZodDto(createPropertySchema) {}
+/** Body of `PATCH /properties/:id`. */
+export class UpdatePropertyDto extends createZodDto(updatePropertySchema) {}
+/** Query of `GET /properties`. */
+export class ListPropertiesQueryDto extends createZodDto(listPropertiesQuerySchema) {}
+/** Property response. */
+export class PropertyDto extends createZodDto(propertySchema, 'output') {}
+/** Page of properties. */
+export class PropertyPageDto extends createZodDto(paginatedSchema(propertySchema), 'output') {}
 
 /** Body of `POST /departments`. */
 export class CreateDepartmentDto extends createZodDto(createDepartmentSchema) {}
@@ -87,8 +87,8 @@ export class CreateHubDto extends createZodDto(createHubSchema) {}
 export class UpdateHubDto extends createZodDto(updateHubSchema) {}
 /** Query of `GET /hubs`. */
 export class ListHubsQueryDto extends createZodDto(listHubsQuerySchema) {}
-/** Body of `PUT /hubs/:id/facilities`. */
-export class ReplaceHubFacilitiesDto extends createZodDto(replaceHubFacilitiesSchema) {}
+/** Body of `PUT /hubs/:id/properties`. */
+export class ReplaceHubPropertiesDto extends createZodDto(replaceHubPropertiesSchema) {}
 /** HUB response. */
 export class HubDto extends createZodDto(hubSchema, 'output') {}
 /** Page of HUBs. */

@@ -17,7 +17,7 @@ export class OrgTreeController {
   @ApiOperation({
     summary: 'Organizational tree',
     description:
-      'Organization → Division → Facility → Department, plus HUBs with facility ids. Includes inactive units, never deleted ones.',
+      'Organization → Division → Property → Department, plus HUBs with property ids. Includes inactive units, never deleted ones.',
   })
   @ApiOkResponse({ type: OrgTreeDto })
   getTree(@Query() query: OrgTreeQueryDto): Promise<OrgTree> {

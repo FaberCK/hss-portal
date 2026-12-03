@@ -12,7 +12,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { ensureSuperAdmin } from '../src/core/users/super-admin.seed.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 
-interface SeedFacility {
+interface SeedProperty {
   code: string;
   name: string;
   address: string;
@@ -22,10 +22,10 @@ interface SeedFacility {
 interface SeedDivision {
   code: string;
   name: string;
-  facilities: SeedFacility[];
+  properties: SeedProperty[];
 }
 
-/** Departments every demo facility gets. */
+/** Departments every demo property gets. */
 const STANDARD_DEPARTMENTS = [
   { code: 'PROD', name: 'Production' },
   { code: 'WH', name: 'Warehouse' },
@@ -44,7 +44,7 @@ const DIVISIONS: SeedDivision[] = [
   {
     code: 'NORTH',
     name: 'North Division',
-    facilities: [
+    properties: [
       {
         code: 'GDN',
         name: 'Gdansk Plant',
@@ -62,7 +62,7 @@ const DIVISIONS: SeedDivision[] = [
   {
     code: 'SOUTH',
     name: 'South Division',
-    facilities: [
+    properties: [
       {
         code: 'KRK',
         name: 'Krakow Plant',
@@ -85,13 +85,13 @@ const HUBS = [
     code: 'LOGISTICS',
     name: 'Logistics HUB',
     description: 'Shared transport and warehousing.',
-    facilityCodes: ['GDN', 'KTW'],
+    propertyCodes: ['GDN', 'KTW'],
   },
   {
     code: 'MANUFACTURING',
     name: 'Manufacturing HUB',
     description: 'Plants with production lines.',
-    facilityCodes: ['OLS', 'KRK', 'KTW'],
+    propertyCodes: ['OLS', 'KRK', 'KTW'],
   },
 ];
 
@@ -102,33 +102,33 @@ async function seed(prisma: PrismaClient): Promise<void> {
     create: ORGANIZATION,
   });
 
-  const facilityIds = new Map<string, string>();
+  const propertyIds = new Map<string, string>();
   for (const division of DIVISIONS) {
     const savedDivision = await prisma.division.upsert({
       where: { organizationId_code: { organizationId: organization.id, code: division.code } },
       update: {},
       create: { organizationId: organization.id, code: division.code, name: division.name },
     });
-    for (const facility of division.facilities) {
-      const savedFacility = await prisma.facility.upsert({
-        where: { divisionId_code: { divisionId: savedDivision.id, code: facility.code } },
+    for (const property of division.properties) {
+      const savedProperty = await prisma.property.upsert({
+        where: { divisionId_code: { divisionId: savedDivision.id, code: property.code } },
         update: {},
         create: {
           organizationId: organization.id,
           divisionId: savedDivision.id,
-          code: facility.code,
-          name: facility.name,
-          address: facility.address,
+          code: property.code,
+          name: property.name,
+          address: property.address,
         },
       });
-      facilityIds.set(facility.code, savedFacility.id);
-      for (const department of facility.departments) {
+      propertyIds.set(property.code, savedProperty.id);
+      for (const department of property.departments) {
         await prisma.department.upsert({
-          where: { facilityId_code: { facilityId: savedFacility.id, code: department.code } },
+          where: { propertyId_code: { propertyId: savedProperty.id, code: department.code } },
           update: {},
           create: {
             organizationId: organization.id,
-            facilityId: savedFacility.id,
+            propertyId: savedProperty.id,
             code: department.code,
             name: department.name,
           },
@@ -148,13 +148,13 @@ async function seed(prisma: PrismaClient): Promise<void> {
         description: hub.description,
       },
     });
-    for (const facilityCode of hub.facilityCodes) {
-      const facilityId = facilityIds.get(facilityCode);
-      if (!facilityId) throw new Error(`Unknown facility code in seed: ${facilityCode}`);
-      await prisma.hubFacility.upsert({
-        where: { hubId_facilityId: { hubId: savedHub.id, facilityId } },
+    for (const propertyCode of hub.propertyCodes) {
+      const propertyId = propertyIds.get(propertyCode);
+      if (!propertyId) throw new Error(`Unknown property code in seed: ${propertyCode}`);
+      await prisma.hubProperty.upsert({
+        where: { hubId_propertyId: { hubId: savedHub.id, propertyId } },
         update: {},
-        create: { hubId: savedHub.id, facilityId },
+        create: { hubId: savedHub.id, propertyId },
       });
     }
   }
