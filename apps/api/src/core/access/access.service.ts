@@ -3,6 +3,8 @@ import {
   type AdminScopeType,
   type CreateUserInput,
   ErrorCode,
+  type GrantScopeType,
+  type MeAccess,
   type UpdateUserInput,
 } from '@portal/shared';
 import { type AuthenticatedUser } from '../../common/auth/authenticated-user.js';
@@ -29,6 +31,23 @@ export type AccessMode = 'read' | 'write';
 export type AccessScope =
   | { all: true }
   | { all: false; organizationId: string | null; propertyIds: string[]; hubIds: string[] };
+
+/** A unit addressed by a subsystem request, for permission checks. */
+export interface GrantTarget {
+  type: GrantScopeType;
+  id: string;
+}
+
+/** One live grant with its role's permissions (cached per user). */
+export interface EffectiveGrant {
+  subsystemKey: string;
+  roleCode: string;
+  scopeType: GrantScopeType;
+  scopeId: string;
+  permissions: string[];
+  /** ISO date-time or null; checked on every evaluation, so expiry needs no invalidation. */
+  expiresAt: string | null;
+}
 
 /** The cached part of an ADMIN's scope. */
 interface CachedScope {
@@ -71,9 +90,15 @@ const NO_ID = '00000000-0000-0000-0000-000000000000';
  *    so out-of-scope rows are never loaded (plan.md section 7.7);
  *  - single entities: `ScopeGuard` calls {@link canManage} before the handler runs.
  *
- * Caching: an ADMIN's property/HUB ids are cached in Redis per user. Instead of tracking
- * which users a structural change affects, every change that can alter any scope (admin
- * scope edits, HUB membership edits, deleting a property or HUB, role changes) bumps one
+ * Subsystem permissions (plan.md section 7.2): `hasPermission` evaluates a user's grants
+ * with downward inheritance; there is no role-based bypass, so even a Super Admin needs a
+ * grant to use a subsystem (section 15 q5).
+ *
+ * Caching: an ADMIN's property/HUB ids and every user's effective grants are cached in
+ * Redis per user. Instead of tracking
+ * which users a structural change affects, every change that can alter any scope or grant
+ * (admin scope edits, HUB membership edits, deleting a unit, role changes, grant edits,
+ * subsystem status changes and manifest synchronization) bumps one
  * global generation number that is part of the cache key, so all cached scopes become
  * unreachable at once. Such changes are rare and recomputing is two small queries.
  * Services call {@link invalidate} after their transaction commits; a reader that raced
@@ -311,7 +336,242 @@ export class AccessService {
     return { department: { propertyId: { in: scope.propertyIds } } };
   }
 
+  // --- Subsystem permissions --------------------------------------------------------------
+
+  /**
+   * Whether the user holds `permissionCode` in the subsystem (plan.md section 7.4).
+   *
+   * Without a target: whether any live grant gives the permission somewhere (for routes
+   * that are not about one unit). With a target: whether a live grant gives it on a unit
+   * that covers the target. Coverage works downwards (section 6.3): the target itself, its
+   * property, division and organization, and every HUB containing its property. A grant on
+   * a department covers that department only. Missing or deleted targets are covered by
+   * nothing.
+   * @param user The signed-in caller.
+   * @param subsystemKey Subsystem key.
+   * @param permissionCode Permission code from the subsystem's manifest.
+   * @param target Unit the request is about, if any.
+   */
+  async hasPermission(
+    user: AuthenticatedUser,
+    subsystemKey: string,
+    permissionCode: string,
+    target?: GrantTarget,
+  ): Promise<boolean> {
+    const now = Date.now();
+    const grants = (await this.effectiveGrants(user.id)).filter(
+      (g) =>
+        g.subsystemKey === subsystemKey &&
+        g.permissions.includes(permissionCode) &&
+        (g.expiresAt === null || Date.parse(g.expiresAt) > now),
+    );
+    if (grants.length === 0) return false;
+    if (!target) return true;
+    const covering = await this.coveringUnits(target);
+    return grants.some((g) => covering.has(`${g.scopeType}:${g.scopeId}`));
+  }
+
+  /**
+   * Everything the user may do, for `GET /me/access` (plan.md section 7.4): the portal
+   * administration scope and every active subsystem with at least one live grant.
+   * @param user The signed-in caller.
+   */
+  async getEffectiveAccess(user: AuthenticatedUser): Promise<MeAccess> {
+    const scope = await this.scopeOf(user);
+    const now = Date.now();
+    const grants = (await this.effectiveGrants(user.id)).filter(
+      (g) => g.expiresAt === null || Date.parse(g.expiresAt) > now,
+    );
+    const keys = [...new Set(grants.map((g) => g.subsystemKey))];
+    const subsystems = await this.prisma.subsystem.findMany({
+      where: { key: { in: keys }, status: 'ACTIVE', registered: true },
+      orderBy: { key: 'asc' },
+    });
+    return {
+      globalRole: user.globalRole,
+      management: scope.all
+        ? { all: true, propertyIds: [], hubIds: [] }
+        : { all: false, propertyIds: scope.propertyIds, hubIds: scope.hubIds },
+      subsystems: subsystems.map((subsystem) => {
+        const own = grants.filter((g) => g.subsystemKey === subsystem.key);
+        return {
+          key: subsystem.key,
+          nameKey: subsystem.nameKey,
+          descriptionKey: subsystem.descriptionKey,
+          icon: subsystem.icon,
+          basePath: subsystem.basePath,
+          permissions: [...new Set(own.flatMap((g) => g.permissions))].sort(),
+          grants: own.map(({ roleCode, scopeType, scopeId, permissions, expiresAt }) => ({
+            roleCode,
+            scopeType,
+            scopeId,
+            permissions,
+            expiresAt,
+          })),
+        };
+      }),
+    };
+  }
+
+  /**
+   * Grants the caller can see and change on other users: all for Super Admins; for
+   * Admins, grants on units inside their scope (their properties, their departments, their
+   * HUBs). Grants on organizations and divisions are wider than any Admin scope.
+   * @param scope The caller's scope.
+   */
+  async grantWhere(scope: AccessScope): Promise<Prisma.UserSubsystemGrantWhereInput> {
+    if (scope.all) return {};
+    const departments = await this.prisma.department.findMany({
+      where: { propertyId: { in: scope.propertyIds }, deletedAt: null },
+      select: { id: true },
+    });
+    return {
+      OR: [
+        { scopeType: 'PROPERTY', scopeId: { in: scope.propertyIds } },
+        { scopeType: 'HUB', scopeId: { in: scope.hubIds } },
+        { scopeType: 'DEPARTMENT', scopeId: { in: departments.map((d) => d.id) } },
+      ],
+    };
+  }
+
+  /**
+   * Whether a unit lies inside the caller's scope as a grant target (see {@link grantWhere}).
+   * @param scope The caller's scope.
+   * @param type Unit level.
+   * @param id Unit id.
+   * @param propertyId For departments: the department's property.
+   */
+  isGrantUnitInScope(
+    scope: AccessScope,
+    type: GrantScopeType,
+    id: string,
+    propertyId?: string,
+  ): boolean {
+    if (scope.all) return true;
+    switch (type) {
+      case 'PROPERTY':
+        return scope.propertyIds.includes(id);
+      case 'HUB':
+        return scope.hubIds.includes(id);
+      case 'DEPARTMENT':
+        return propertyId !== undefined && scope.propertyIds.includes(propertyId);
+      default:
+        return false;
+    }
+  }
+
   // --- Internals -----------------------------------------------------------------------
+
+  /** The user's grants in active, registered subsystems, from Redis or the database. */
+  private async effectiveGrants(userId: string): Promise<EffectiveGrant[]> {
+    let key: string | undefined;
+    try {
+      const generation = (await this.redis.get(GENERATION_KEY)) ?? '0';
+      key = `access:grants:${generation}:${userId}`;
+      const hit = await this.redis.get(key);
+      if (hit) return JSON.parse(hit) as EffectiveGrant[];
+    } catch (error) {
+      this.logger.warn(`Access cache unavailable: ${String(error)}`);
+      key = undefined;
+    }
+    const rows = await this.prisma.userSubsystemGrant.findMany({
+      where: { userId, subsystem: { status: 'ACTIVE', registered: true } },
+      include: {
+        subsystem: { select: { key: true } },
+        role: {
+          select: {
+            code: true,
+            permissions: { select: { permission: { select: { code: true } } } },
+          },
+        },
+      },
+      orderBy: [{ subsystemId: 'asc' }, { grantedAt: 'asc' }],
+    });
+    const grants: EffectiveGrant[] = rows.map((row) => ({
+      subsystemKey: row.subsystem.key,
+      roleCode: row.role.code,
+      scopeType: row.scopeType,
+      scopeId: row.scopeId,
+      permissions: row.role.permissions.map((p) => p.permission.code).sort(),
+      expiresAt: row.expiresAt?.toISOString() ?? null,
+    }));
+    if (key) {
+      await this.redis
+        .set(key, JSON.stringify(grants), 'EX', CACHE_TTL_SECONDS)
+        .catch((error: unknown) => this.logger.warn(`Access cache write failed: ${String(error)}`));
+    }
+    return grants;
+  }
+
+  /**
+   * Units whose grants cover `target` (as `TYPE:id` keys): the target, its ancestors in
+   * the tree, and the HUBs of its property. Deleted units cover nothing.
+   */
+  private async coveringUnits(target: GrantTarget): Promise<Set<string>> {
+    const units = new Set<string>();
+    const addProperty = async (propertyId: string): Promise<boolean> => {
+      const property = await this.prisma.property.findFirst({
+        where: { id: propertyId, deletedAt: null },
+        select: {
+          organizationId: true,
+          divisionId: true,
+          hubs: { where: { hub: { deletedAt: null } }, select: { hubId: true } },
+        },
+      });
+      if (!property) return false;
+      units.add(`PROPERTY:${propertyId}`);
+      units.add(`DIVISION:${property.divisionId}`);
+      units.add(`ORGANIZATION:${property.organizationId}`);
+      property.hubs.forEach((link) => units.add(`HUB:${link.hubId}`));
+      return true;
+    };
+
+    switch (target.type) {
+      case 'ORGANIZATION': {
+        const live = await this.prisma.organization.count({
+          where: { id: target.id, deletedAt: null },
+        });
+        if (live) units.add(`ORGANIZATION:${target.id}`);
+        break;
+      }
+      case 'DIVISION': {
+        const division = await this.prisma.division.findFirst({
+          where: { id: target.id, deletedAt: null },
+          select: { organizationId: true },
+        });
+        if (division) {
+          units.add(`DIVISION:${target.id}`);
+          units.add(`ORGANIZATION:${division.organizationId}`);
+        }
+        break;
+      }
+      case 'HUB': {
+        const hub = await this.prisma.hub.findFirst({
+          where: { id: target.id, deletedAt: null },
+          select: { organizationId: true },
+        });
+        if (hub) {
+          units.add(`HUB:${target.id}`);
+          units.add(`ORGANIZATION:${hub.organizationId}`);
+        }
+        break;
+      }
+      case 'PROPERTY':
+        await addProperty(target.id);
+        break;
+      case 'DEPARTMENT': {
+        const department = await this.prisma.department.findFirst({
+          where: { id: target.id, deletedAt: null },
+          select: { propertyId: true },
+        });
+        if (department && (await addProperty(department.propertyId))) {
+          units.add(`DEPARTMENT:${target.id}`);
+        }
+        break;
+      }
+    }
+    return units;
+  }
 
   /** Reads an ADMIN's scope from Redis, computing and storing it on a miss. */
   private async cachedScope(userId: string, organizationId: string): Promise<CachedScope> {

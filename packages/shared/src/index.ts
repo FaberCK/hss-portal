@@ -13,4 +13,6 @@ export * from './errors/error-codes.js';
 export * from './i18n/locales.js';
 export * from './i18n/resolve-locale.js';
 export * from './org/org.schemas.js';
+export * from './subsystems/demo.schemas.js';
+export * from './subsystems/subsystems.schemas.js';
 export * from './users/users.schemas.js';

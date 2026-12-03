@@ -18,6 +18,7 @@ import {
   lockActiveParent,
   lockExistingUnit,
   pageArgs,
+  removeGrantsOnUnit,
   searchWhere,
 } from './org-integrity.js';
 import { toDepartmentDto } from './org.mappers.js';
@@ -135,6 +136,7 @@ export class DepartmentsService {
         memberships: await tx.userDepartmentMembership.count({ where: { departmentId: id } }),
       });
       const before = await tx.department.findUniqueOrThrow({ where: { id } });
+      const grantHolders = await removeGrantsOnUnit(tx, 'DEPARTMENT', id);
       const after = await tx.department.update({
         where: { id },
         data: { deletedAt: new Date() },
@@ -144,8 +146,9 @@ export class DepartmentsService {
         entityType: ENTITY,
         entityId: id,
         before,
-        after,
+        after: { ...after, removedGrantsFrom: grantHolders },
       });
     });
+    await this.access.invalidate();
   }
 }

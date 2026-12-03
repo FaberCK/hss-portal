@@ -9,7 +9,7 @@ import { Reflector } from '@nestjs/core';
 import { ErrorCode, type GlobalRole } from '@portal/shared';
 import { type FastifyRequest } from 'fastify';
 import { AppException } from '../errors/app.exception.js';
-import { ROLES_KEY, SIGNED_IN_KEY } from './auth.decorators.js';
+import { ROLES_KEY, SIGNED_IN_KEY, SUBSYSTEM_PERMISSION_KEY } from './auth.decorators.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
 
 /**
@@ -18,7 +18,9 @@ import { IS_PUBLIC_KEY } from './public.decorator.js';
  * Every route must declare exactly one access policy:
  *  - `@Public()`: anyone (JwtAuthGuard already let the request through);
  *  - `@SignedIn()`: any authenticated user (own profile, own sessions);
- *  - `@Roles(...)`: authenticated users with one of the listed portal roles.
+ *  - `@Roles(...)`: authenticated users with one of the listed portal roles;
+ *  - `@RequireSubsystemPermission(...)`: authenticated users; the permission itself is
+ *    checked by `SubsystemPermissionGuard`, which runs later.
  *
  * Deny by default: a route with no policy is refused with 403 and logged as a bug, even
  * for Super Admins. The route-policy test (`test/route-policy.e2e-spec.ts`) fails the
@@ -41,6 +43,7 @@ export class RolesGuard implements CanActivate {
       throw new AppException(HttpStatus.UNAUTHORIZED, ErrorCode.AUTH_REQUIRED, 'Sign in first');
     }
     if (this.reflector.getAllAndOverride<boolean>(SIGNED_IN_KEY, targets)) return true;
+    if (this.reflector.getAllAndOverride<object>(SUBSYSTEM_PERMISSION_KEY, targets)) return true;
 
     const roles = this.reflector.getAllAndOverride<GlobalRole[] | undefined>(ROLES_KEY, targets);
     if (!roles || roles.length === 0) {

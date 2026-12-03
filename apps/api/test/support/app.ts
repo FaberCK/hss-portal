@@ -78,11 +78,19 @@ export async function createTestApp(): Promise<TestApp> {
   };
 }
 
-/** Empties every table and the test Redis database, forgets captured mail, signs out. */
+/**
+ * Empties every table (except the synchronized subsystem catalog) and the test Redis
+ * database, forgets captured mail, signs out.
+ */
 export async function resetState(t: TestApp): Promise<void> {
   await t.prisma.$executeRawUnsafe(
-    `TRUNCATE TABLE admin_scopes, user_department_memberships, hub_properties, hubs, departments, properties, divisions, audit_logs,
-       sessions, password_reset_tokens, invitations, users, organizations CASCADE`,
+    `TRUNCATE TABLE user_subsystem_grants, admin_scopes, user_department_memberships, hub_properties, hubs, departments,
+       properties, divisions, audit_logs, sessions, password_reset_tokens, invitations, users, organizations CASCADE`,
+  );
+  // Subsystem definitions are synchronized from the code when the app starts and kept;
+  // only the status that tests may switch is reset.
+  await t.prisma.$executeRawUnsafe(
+    `UPDATE subsystems SET status = 'ACTIVE' WHERE status <> 'ACTIVE'`,
   );
   await t.redis.flushdb();
   t.mail.sent.length = 0;

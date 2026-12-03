@@ -3,6 +3,7 @@ import { AuditAction, type Organization, type Paginated } from '@portal/shared';
 import { notFound } from '../../common/errors/app.exception.js';
 import { type Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { AccessService } from '../access/access.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import {
   type CreateOrganizationDto,
@@ -16,6 +17,7 @@ import {
   isTransition,
   lockExistingUnit,
   pageArgs,
+  removeGrantsOnUnit,
   searchWhere,
 } from './org-integrity.js';
 import { toOrganizationDto } from './org.mappers.js';
@@ -31,6 +33,7 @@ export class OrganizationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly access: AccessService,
   ) {}
 
   /** Lists non-deleted organizations. */
@@ -123,6 +126,7 @@ export class OrganizationsService {
       });
 
       const before = await tx.organization.findUniqueOrThrow({ where: { id } });
+      const grantHolders = await removeGrantsOnUnit(tx, 'ORGANIZATION', id);
       const after = await tx.organization.update({
         where: { id },
         data: { deletedAt: new Date() },
@@ -132,8 +136,9 @@ export class OrganizationsService {
         entityType: ENTITY,
         entityId: id,
         before,
-        after,
+        after: { ...after, removedGrantsFrom: grantHolders },
       });
     });
+    await this.access.invalidate();
   }
 }

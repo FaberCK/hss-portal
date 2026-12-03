@@ -12,7 +12,7 @@
  * deleting/deactivating its parent therefore serialize on the same row, so a child can
  * never slip in between the "no children" check and the parent's update.
  */
-import { type ListQuery, ErrorCode, type UnitStatus } from '@portal/shared';
+import { type GrantScopeType, type ListQuery, ErrorCode, type UnitStatus } from '@portal/shared';
 import { Prisma } from '../../generated/prisma/client.js';
 import { type PrismaTx } from '../../prisma/prisma.service.js';
 import { conflict, notFound, unprocessable } from '../../common/errors/app.exception.js';
@@ -172,4 +172,29 @@ export function searchWhere(search: string | undefined): {
       { code: { contains: search, mode: 'insensitive' } },
     ],
   };
+}
+
+/**
+ * Removes every subsystem grant on a unit that is being deleted (plan.md section 6.3).
+ * `user_subsystem_grants.scope_id` has no foreign key, so the deleting service does it in
+ * its transaction, while it holds the unit's row lock (grant changes lock the unit too).
+ * The caller must invalidate the access cache after the commit.
+ * @param tx Transaction client.
+ * @param scopeType Level of the unit.
+ * @param id Unit id.
+ * @returns Ids of the users who lost a grant (for the audit snapshot).
+ */
+export async function removeGrantsOnUnit(
+  tx: PrismaTx,
+  scopeType: GrantScopeType,
+  id: string,
+): Promise<string[]> {
+  const grants = await tx.userSubsystemGrant.findMany({
+    where: { scopeType, scopeId: id },
+    select: { id: true, userId: true },
+  });
+  if (grants.length > 0) {
+    await tx.userSubsystemGrant.deleteMany({ where: { id: { in: grants.map((g) => g.id) } } });
+  }
+  return [...new Set(grants.map((g) => g.userId))];
 }

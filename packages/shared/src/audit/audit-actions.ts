@@ -39,6 +39,9 @@ export const AuditAction = {
   USER_PROFILE_UPDATED: 'user.profile_updated',
   USER_MEMBERSHIPS_REPLACED: 'user.memberships_replaced',
   USER_ADMIN_SCOPES_REPLACED: 'user.admin_scopes_replaced',
+  USER_SUBSYSTEM_GRANTS_REPLACED: 'user.subsystem_grants_replaced',
+  SUBSYSTEM_UPDATED: 'subsystem.updated',
+  SUBSYSTEM_SYNCED: 'subsystem.synced',
 } as const;
 
 /** One of the {@link AuditAction} values. */

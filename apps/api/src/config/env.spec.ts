@@ -37,7 +37,16 @@ describe('loadConfig', () => {
         from: REQUIRED.SMTP_FROM,
       },
       rateLimit: { loginPerIp: 20, loginPerAccount: 5, windowSeconds: 900 },
+      subsystems: { demo: false },
     });
+  });
+
+  it('enables the demo subsystem only when asked', () => {
+    expect(loadConfig({ ...REQUIRED, ENABLE_DEMO_SUBSYSTEM: 'true' }).subsystems.demo).toBe(true);
+    expect(loadConfig({ ...REQUIRED, ENABLE_DEMO_SUBSYSTEM: 'false' }).subsystems.demo).toBe(false);
+    expect(() => loadConfig({ ...REQUIRED, ENABLE_DEMO_SUBSYSTEM: 'maybe' })).toThrow(
+      /ENABLE_DEMO_SUBSYSTEM/,
+    );
   });
 
   it('parses token lifetimes', () => {

@@ -4,6 +4,8 @@ import { testDatabaseUrl } from './test-database.js';
 // (read when AppModule initializes) points at the test database.
 process.env.DATABASE_URL = testDatabaseUrl();
 process.env.LOG_LEVEL = 'silent';
+// The demo subsystem is the fixture of the grant and permission tests.
+process.env.ENABLE_DEMO_SUBSYSTEM = 'true';
 
 // Rate-limit counters live in Redis; tests use their own logical database (flushed
 // between tests) so they never touch development data.

@@ -62,6 +62,9 @@ const envSchema = z
     RATE_LIMIT_LOGIN_PER_IP: z.coerce.number().int().min(1).default(20),
     RATE_LIMIT_LOGIN_PER_ACCOUNT: z.coerce.number().int().min(1).default(5),
     RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().min(1).default(15),
+
+    // Subsystems (plan.md section 5.2): the example subsystem is opt-in.
+    ENABLE_DEMO_SUBSYSTEM: z.stringbool().default(false),
   })
   .transform((env, ctx) => {
     let enabledLocales: Locale[] = [];
@@ -122,6 +125,7 @@ const envSchema = z
         loginPerAccount: env.RATE_LIMIT_LOGIN_PER_ACCOUNT,
         windowSeconds: env.RATE_LIMIT_WINDOW_MINUTES * 60,
       },
+      subsystems: { demo: env.ENABLE_DEMO_SUBSYSTEM },
     };
   });
 

@@ -109,6 +109,18 @@ describe('Platform (e2e)', () => {
         ['put', '/api/v1/users/{id}/memberships'],
         ['get', '/api/v1/users/{id}/admin-scopes'],
         ['put', '/api/v1/users/{id}/admin-scopes'],
+        ['get', '/api/v1/users/{id}/subsystem-grants'],
+        ['put', '/api/v1/users/{id}/subsystem-grants'],
+        ['get', '/api/v1/me/access'],
+        ['get', '/api/v1/subsystems'],
+        ['patch', '/api/v1/subsystems/{key}'],
+        ['get', '/api/v1/subsystems/{key}/roles'],
+        ['get', '/api/v1/subsystems/{key}/permissions'],
+        // The demo subsystem (enabled in tests).
+        ['get', '/api/v1/s/demo/overview'],
+        ['get', '/api/v1/s/demo/properties/{propertyId}'],
+        ['get', '/api/v1/s/demo/departments/{departmentId}'],
+        ['post', '/api/v1/s/demo/properties/{propertyId}/notes'],
       ];
       for (const unit of ['organizations', 'divisions', 'properties', 'departments', 'hubs']) {
         expected.push(

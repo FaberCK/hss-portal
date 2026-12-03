@@ -13,7 +13,9 @@ plan.md, add to its Decision log, commit (Conventional Commits), report.
 - "Facility" was renamed to "Property" everywhere (2026-12-03).
 - Phase 3 (`AccessService`, Admin scopes, memberships, `RolesGuard`/`ScopeGuard`, scope
   filtering, route-policy test, access matrix) – done.
-- Next: Phase 4 (subsystem registry and grants, `/me/access`).
+- Phase 4 (`SubsystemRegistry` + manifest sync, grants with downward inheritance,
+  `SubsystemPermissionGuard`, `/me/access`, `demo` subsystem, `_template`) – done.
+- Next: Phase 5 (frontend: login and portal shell).
 - plan.md §15 answered (2026-12-02): HUB = property group; one org in UI; ADMIN cannot create
   structure or grant ADMIN; department membership optional; SUPER_ADMIN sees subsystem data
   only via grants; invitation-only accounts; no MFA/SSO in Module 0; `en` default + `pl`.
@@ -50,7 +52,10 @@ apps/api/            NestJS 12 (ESM) + Fastify. src/main.ts, app.module.ts (glob
                      health/, prisma/ + redis/ (global clients), common/ (AppException + error filter, Zod DTOs +
                      pipe, request context, auth/ decorators + CsrfGuard + RolesGuard, rate-limit/,
                      Swagger error decorator), core/audit/, core/org/ (integrity rules; org-integrity.ts),
-                     core/access/ (AccessService, ScopeGuard), core/auth/ (JwtAuthGuard, tokens,
+                     core/access/ (AccessService, ScopeGuard, SubsystemPermissionGuard),
+                     core/subsystems/ (SubsystemRegistry + sync, catalog, GrantsService),
+                     subsystems/ (index.ts = loaded subsystems, demo/, _template/, README),
+                     core/auth/ (JwtAuthGuard, tokens,
                      sessions, links, AuthService, /me), core/users/ (+ memberships, admin scopes),
                      core/mail/ (MailService + SMTP transport), i18n/ (API catalogs: <locale>/mail.json),
                      cli/ (prod Super Admin seed),
@@ -147,7 +152,8 @@ docker-compose*.yml  base + dev override + prod override.
   `JwtAuthGuard` (deny by default; loads the live session + user each request) ->
   `RolesGuard` -> `ScopeGuard`. `@AllowPendingPasswordChange()` marks routes usable while
   `mustChangePassword` is set. `@CurrentUser()` gives the `AuthenticatedUser`.
-- **Every route needs exactly one policy**: `@Public()`, `@SignedIn()` or `@Roles(...)`
+- **Every route needs exactly one policy**: `@Public()`, `@SignedIn()`, `@Roles(...)` or
+  (subsystem routes under `/s/<key>` only) `@RequireSubsystemPermission(...)`
   (method-level overrides class-level; org controllers default to `@Roles('SUPER_ADMIN')`).
   No policy = 403 at runtime and a failing `test/route-policy.e2e-spec.ts`.
 - **Routes open to ADMIN that address one entity** (`:id` in the path) must carry
@@ -175,7 +181,24 @@ docker-compose*.yml  base + dev override + prod override.
 
 ## How to add a subsystem
 
-Arrives in Phase 4 (plan.md section 5.2): backend module in `apps/api/src/subsystems/<key>/`
-with a `SubsystemManifest` (i18n keys, permissions, default roles, scopes), frontend in
-`apps/web/src/subsystems/<key>/` with its own message namespace for every supported locale.
-A `_template` and README will document the exact steps.
+Full steps: `apps/api/src/subsystems/README.md`. In short: copy `_template/` to
+`apps/api/src/subsystems/<key>/`, write the `SubsystemManifest` (permissions, default
+roles, supported scopes; every text an i18n key under `subsystems.<key>.`), register it in
+`onModuleInit`, list the module in `src/subsystems/index.ts` (flag in `config/env.ts` if
+optional), put request/response schemas in `packages/shared/src/subsystems/<key>.schemas.ts`,
+guard every route with `@RequireSubsystemPermission(key, code, { type, from })` under the
+controller path `s/<key>`, add the manifest to `manifests.spec.ts` and e2e tests. Web side
+(`apps/web/src/subsystems/<key>/`, namespace `subsystems-<key>` for every locale) comes
+with Phase 5.
+
+- Manifests are synced to the DB at startup (advisory lock); roles/permissions follow the
+  manifest exactly, subsystems missing from the build become `registered = false`.
+- Subsystem access is **only via grants** (`user_subsystem_grants`), never via portal role;
+  a grant covers its unit and everything below (org > division > property > department,
+  HUB > properties > departments). Unknown subsystem = 404, disabled = 403
+  `SUBSYSTEM_DISABLED`, no grant = 403 `SUBSYSTEM_PERMISSION_DENIED`.
+- Grant changes, subsystem status changes, syncs and unit deletions (which remove grants
+  on the unit via `removeGrantsOnUnit`) call `access.invalidate()`; grants are cached
+  under the same Redis generation as Admin scopes.
+- e2e tests run with `ENABLE_DEMO_SUBSYSTEM=true`; `resetState` keeps the synced subsystem
+  catalog and resets subsystem status to ACTIVE.

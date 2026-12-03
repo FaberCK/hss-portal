@@ -338,12 +338,88 @@ const CASES: Case[] = [
     expected: [200, 403, 403, 403],
   },
 
-  // Own profile: everyone.
+  // Subsystem catalog: administrators read, Super Admins switch.
+  {
+    name: 'list subsystems',
+    method: 'get',
+    request: () => ({ path: '/subsystems' }),
+    expected: [200, 200, 200, 403],
+  },
+  {
+    name: 'demo roles',
+    method: 'get',
+    request: () => ({ path: '/subsystems/demo/roles' }),
+    expected: [200, 200, 200, 403],
+  },
+  {
+    name: 'demo permissions',
+    method: 'get',
+    request: () => ({ path: '/subsystems/demo/permissions' }),
+    expected: [200, 200, 200, 403],
+  },
+  {
+    name: 'switch demo (to its current status)',
+    method: 'patch',
+    request: () => ({ path: '/subsystems/demo', body: { status: 'ACTIVE' } }),
+    expected: [200, 403, 403, 403],
+  },
+
+  // Grants: like memberships, by user scope.
+  {
+    name: 'get grants of user of P1',
+    method: 'get',
+    request: (w) => ({ path: `/users/${w.userP1.id}/subsystem-grants` }),
+    expected: [200, 200, 404, 403],
+  },
+  {
+    name: 'get grants of user of P3',
+    method: 'get',
+    request: (w) => ({ path: `/users/${w.userP3.id}/subsystem-grants` }),
+    expected: [200, 404, 404, 403],
+  },
+  {
+    name: 'grant on P1 to user of P1',
+    method: 'put',
+    request: (w) => ({
+      path: `/users/${w.userP1.id}/subsystem-grants`,
+      body: {
+        grants: [
+          { subsystemKey: 'demo', roleCode: 'viewer', scopeType: 'PROPERTY', scopeId: w.P1.id },
+        ],
+      },
+    }),
+    expected: [200, 200, 404, 403],
+  },
+  {
+    name: 'grant to an Admin who works in P1',
+    method: 'put',
+    request: (w) => ({
+      path: `/users/${w.adminInP1.id}/subsystem-grants`,
+      body: { grants: [] },
+    }),
+    expected: [200, 404, 404, 403],
+  },
+
+  // Own profile and access: everyone.
   {
     name: 'own profile',
     method: 'get',
     request: () => ({ path: '/me' }),
     expected: [200, 200, 200, 200],
+  },
+  {
+    name: 'own access',
+    method: 'get',
+    request: () => ({ path: '/me/access' }),
+    expected: [200, 200, 200, 200],
+  },
+
+  // Subsystem routes: grants only, portal roles give nothing (nobody here has a grant).
+  {
+    name: 'demo overview without grants',
+    method: 'get',
+    request: () => ({ path: '/s/demo/overview' }),
+    expected: [403, 403, 403, 403],
   },
 ];
 

@@ -19,6 +19,7 @@ import {
   lockActiveParent,
   lockExistingUnit,
   pageArgs,
+  removeGrantsOnUnit,
   searchWhere,
 } from './org-integrity.js';
 import { toDivisionDto } from './org.mappers.js';
@@ -128,14 +129,16 @@ export class DivisionsService {
         properties: await tx.property.count({ where: { divisionId: id, deletedAt: null } }),
       });
       const before = await tx.division.findUniqueOrThrow({ where: { id } });
+      const grantHolders = await removeGrantsOnUnit(tx, 'DIVISION', id);
       const after = await tx.division.update({ where: { id }, data: { deletedAt: new Date() } });
       await this.audit.record(tx, {
         action: AuditAction.DIVISION_DELETED,
         entityType: ENTITY,
         entityId: id,
         before,
-        after,
+        after: { ...after, removedGrantsFrom: grantHolders },
       });
     });
+    await this.access.invalidate();
   }
 }

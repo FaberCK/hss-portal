@@ -47,3 +47,9 @@ Out of scope for the current plan; collected here instead of being built (plan.m
   not scheduled in any phase; it needs the same scope fragments (entity -> property).
 - **Partial unique index for one primary membership** – "at most one primary per user" is
   enforced in the service under a user-row lock; a partial unique index would back it up.
+- **Custom subsystem roles** – `subsystem_roles.is_system` is ready, but Module 0 only has
+  the manifests' default roles; an editor for administrator-defined roles is future work.
+- **Grant expiry reminders / cleanup** – expired grants are ignored at evaluation time and
+  stay in the table; a job could notify before expiry and purge old rows.
+- **Subsystem status cache** – `SubsystemPermissionGuard` reads the subsystem's status on
+  every request (one indexed query); it could share the access cache.

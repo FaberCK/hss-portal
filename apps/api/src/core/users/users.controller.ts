@@ -20,6 +20,7 @@ import {
 } from '@nestjs/swagger';
 import {
   type AdminScopeList,
+  type GrantList,
   type MembershipList,
   type Paginated,
   type User,
@@ -28,6 +29,8 @@ import { CurrentUser, ManagedScope, Roles } from '../../common/auth/auth.decorat
 import { type AuthenticatedUser } from '../../common/auth/authenticated-user.js';
 import { ApiErrors } from '../../common/swagger/api-errors.decorator.js';
 import { IdParamDto } from '../org/org.dto.js';
+import { GrantsService } from '../subsystems/grants.service.js';
+import { GrantListDto, ReplaceGrantsDto } from '../subsystems/subsystems.dto.js';
 import { AdminScopesService } from './admin-scopes.service.js';
 import { MembershipsService } from './memberships.service.js';
 import {
@@ -58,6 +61,7 @@ export class UsersController {
     private readonly users: UsersService,
     private readonly memberships: MembershipsService,
     private readonly adminScopes: AdminScopesService,
+    private readonly grants: GrantsService,
   ) {}
 
   /** Lists users (Admins: users of their properties). */
@@ -229,5 +233,36 @@ export class UsersController {
     @Body() body: ReplaceAdminScopesDto,
   ): Promise<AdminScopeList> {
     return this.adminScopes.replace(id, body);
+  }
+
+  /** Lists a user's subsystem grants (Admins: those on units in their scope). */
+  @Get(':id/subsystem-grants')
+  @ManagedScope('USER', 'param:id')
+  @ApiOperation({ summary: "List a user's subsystem grants" })
+  @ApiOkResponse({ type: GrantListDto })
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  listGrants(
+    @Param() { id }: IdParamDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): Promise<GrantList> {
+    return this.grants.list(id, actor);
+  }
+
+  /** Replaces the subsystem grants the caller can see. */
+  @Put(':id/subsystem-grants')
+  @ManagedScope('USER', 'param:id')
+  @ApiOperation({
+    summary: "Replace a user's subsystem grants",
+    description:
+      'Sets the complete list of grants the caller manages. Admins see and set grants on their properties, the departments of those properties and their HUBs; other grants are kept unchanged. Error: GRANT_INVALID (422) for unknown subsystems or roles, unsupported levels, units that are missing, deleted, of another organization or outside the scope, inactive units for new grants, and expiry dates in the past.',
+  })
+  @ApiOkResponse({ type: GrantListDto })
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.UNPROCESSABLE_ENTITY)
+  replaceGrants(
+    @Param() { id }: IdParamDto,
+    @Body() body: ReplaceGrantsDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): Promise<GrantList> {
+    return this.grants.replace(id, body, actor);
   }
 }

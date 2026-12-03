@@ -282,6 +282,8 @@ model User {
   auditEntries        AuditLog[]                 @relation("AuditActor")
   memberships         UserDepartmentMembership[]
   adminScopes         AdminScope[]
+  subsystemGrants     UserSubsystemGrant[]       @relation("GrantHolder")
+  grantedGrants       UserSubsystemGrant[]       @relation("GrantedBy")
 
   @@index([organizationId])
   @@index([status])
@@ -402,4 +404,133 @@ model AdminScope {
   @@unique([userId, scopeType, scopeId])
   @@index([scopeType, scopeId])
   @@map("admin_scopes")
+}
+
+/// Whether a subsystem can be used. Super Admins switch it; DISABLED hides it everywhere.
+enum SubsystemStatus {
+  ACTIVE
+  DISABLED
+
+  @@map("subsystem_status")
+}
+
+/// Organizational levels on which subsystem access can be granted (plan.md section 6.3).
+/// A grant covers its unit and everything below it.
+enum GrantScopeType {
+  ORGANIZATION
+  DIVISION
+  PROPERTY
+  HUB
+  DEPARTMENT
+
+  @@map("grant_scope_type")
+}
+
+/// A business module plugged into the portal (plan.md section 5.2). Rows are created and
+/// kept in sync from the manifests registered by the code at startup; `status` is the only
+/// field administrators change.
+model Subsystem {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  /// Unique lower-kebab-case key, e.g. `warehouse`; also the URL segment `/s/<key>`.
+  key             String           @unique
+  /// i18n key of the display name; resolved by the client.
+  nameKey         String           @map("name_key")
+  descriptionKey  String?          @map("description_key")
+  icon            String?
+  /// Frontend route, `/s/<key>`.
+  basePath        String           @map("base_path")
+  status          SubsystemStatus  @default(ACTIVE)
+  /// Levels on which access to this subsystem can be granted.
+  supportedScopes GrantScopeType[] @map("supported_scopes")
+  /// True when the running code registers this subsystem (e.g. the demo subsystem is
+  /// only registered behind a flag). Unregistered subsystems keep their grants but are
+  /// invisible and unusable.
+  registered      Boolean          @default(true)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  permissions SubsystemPermission[]
+  roles       SubsystemRole[]
+  grants      UserSubsystemGrant[]
+
+  @@map("subsystems")
+}
+
+/// One permission of a subsystem's catalog (from its manifest).
+model SubsystemPermission {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  subsystemId    String   @map("subsystem_id") @db.Uuid
+  /// Dotted code, e.g. `stock.read`; unique within the subsystem.
+  code           String
+  nameKey        String   @map("name_key")
+  descriptionKey String?  @map("description_key")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  subsystem Subsystem                 @relation(fields: [subsystemId], references: [id], onDelete: Cascade)
+  roles     SubsystemRolePermission[]
+
+  @@unique([subsystemId, code])
+  @@map("subsystem_permissions")
+}
+
+/// A named set of permissions of one subsystem. System roles come from the manifest's
+/// `defaultRoles` and are owned by the code (re-synced at every start).
+model SubsystemRole {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  subsystemId String   @map("subsystem_id") @db.Uuid
+  code        String
+  nameKey     String   @map("name_key")
+  /// Defined by the manifest (true) or by administrators (reserved; not in Module 0).
+  isSystem    Boolean  @default(true) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  subsystem   Subsystem                 @relation(fields: [subsystemId], references: [id], onDelete: Cascade)
+  permissions SubsystemRolePermission[]
+  grants      UserSubsystemGrant[]
+
+  @@unique([subsystemId, code])
+  @@map("subsystem_roles")
+}
+
+/// Permissions of a role (M:N).
+model SubsystemRolePermission {
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       SubsystemRole       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission SubsystemPermission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("subsystem_role_permissions")
+}
+
+/// "User X has role R in subsystem Y within scope Z" (plan.md section 6.3). The scope
+/// works downwards: a grant on a division covers its properties and their departments, a
+/// grant on a HUB covers its properties and their departments. `scope_id` is polymorphic
+/// (no foreign key); grants on a unit are removed when the unit is deleted.
+model UserSubsystemGrant {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  userId      String         @map("user_id") @db.Uuid
+  /// Denormalized from the role, for filtering per subsystem.
+  subsystemId String         @map("subsystem_id") @db.Uuid
+  roleId      String         @map("role_id") @db.Uuid
+  scopeType   GrantScopeType @map("scope_type")
+  scopeId     String         @map("scope_id") @db.Uuid
+  grantedById String?        @map("granted_by_id") @db.Uuid
+  grantedAt   DateTime       @default(now()) @map("granted_at") @db.Timestamptz(3)
+  /// Optional end of the grant; expired grants are ignored (not deleted).
+  expiresAt   DateTime?      @map("expires_at") @db.Timestamptz(3)
+
+  user      User          @relation("GrantHolder", fields: [userId], references: [id], onDelete: Restrict)
+  grantedBy User?         @relation("GrantedBy", fields: [grantedById], references: [id], onDelete: Restrict)
+  subsystem Subsystem     @relation(fields: [subsystemId], references: [id], onDelete: Cascade)
+  role      SubsystemRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId, scopeType, scopeId])
+  @@index([userId])
+  @@index([scopeType, scopeId])
+  @@index([roleId])
+  @@map("user_subsystem_grants")
 }

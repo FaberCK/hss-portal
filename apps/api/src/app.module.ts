@@ -10,20 +10,22 @@ import { APP_CONFIG, AppConfigModule } from './config/config.module.js';
 import { type AppConfig } from './config/env.js';
 import { AccessModule } from './core/access/access.module.js';
 import { ScopeGuard } from './core/access/scope.guard.js';
+import { SubsystemPermissionGuard } from './core/access/subsystem-permission.guard.js';
 import { AuditModule } from './core/audit/audit.module.js';
 import { AuthModule } from './core/auth/auth.module.js';
 import { JwtAuthGuard } from './core/auth/jwt-auth.guard.js';
 import { MailModule } from './core/mail/mail.module.js';
 import { OrgModule } from './core/org/org.module.js';
+import { SubsystemsModule } from './core/subsystems/subsystems.module.js';
 import { UsersModule } from './core/users/users.module.js';
 import { HealthModule } from './health/health.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RedisModule } from './redis/redis.module.js';
+import { subsystemModules } from './subsystems/index.js';
 
 /**
- * Root module. Core modules of Module 0 (auth, users, org, access, subsystems, audit)
- * are registered here as they are implemented; business subsystems are loaded from
- * `src/subsystems/` (Phase 4).
+ * Root module: the core modules of Module 0 (auth, users, org, access, subsystems, audit)
+ * and the business subsystems listed in `src/subsystems/index.ts`.
  */
 @Module({
   imports: [
@@ -64,6 +66,9 @@ import { RedisModule } from './redis/redis.module.js';
     AuthModule,
     OrgModule,
     UsersModule,
+    SubsystemsModule,
+    // Business subsystems compiled into this build (some behind feature flags).
+    ...subsystemModules(),
   ],
   providers: [
     // Every request body/query/param typed with a Zod DTO is validated here.
@@ -75,11 +80,13 @@ import { RedisModule } from './redis/redis.module.js';
     // Guards run in this order. CSRF first (cheap, applies to public routes too), then
     // authentication (deny by default: everything not @Public() needs a session), then
     // the route's role policy (@SignedIn() or @Roles(); none = refused), then the
-    // management scope of routes marked @ManagedScope() (AccessService).
+    // management scope of routes marked @ManagedScope() (AccessService), then the grants
+    // behind @RequireSubsystemPermission() on subsystem routes.
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useExisting: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useExisting: ScopeGuard },
+    { provide: APP_GUARD, useExisting: SubsystemPermissionGuard },
   ],
 })
 export class AppModule {}

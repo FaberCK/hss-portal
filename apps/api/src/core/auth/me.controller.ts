@@ -6,7 +6,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { type Me, type Session } from '@portal/shared';
+import { type Me, type MeAccess, type Session } from '@portal/shared';
 import {
   AllowPendingPasswordChange,
   CurrentUser,
@@ -14,7 +14,9 @@ import {
 } from '../../common/auth/auth.decorators.js';
 import { type AuthenticatedUser } from '../../common/auth/authenticated-user.js';
 import { ApiErrors } from '../../common/swagger/api-errors.decorator.js';
+import { AccessService } from '../access/access.service.js';
 import { IdParamDto } from '../org/org.dto.js';
+import { MeAccessDto } from '../subsystems/subsystems.dto.js';
 import { MeDto, SessionListDto, UpdateMeDto } from '../users/users.dto.js';
 import { MeService } from './me.service.js';
 
@@ -25,7 +27,10 @@ import { MeService } from './me.service.js';
 @ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN)
 @Controller('me')
 export class MeController {
-  constructor(private readonly me: MeService) {}
+  constructor(
+    private readonly me: MeService,
+    private readonly access: AccessService,
+  ) {}
 
   /** Returns the own profile. */
   @Get()
@@ -37,6 +42,18 @@ export class MeController {
   @ApiOkResponse({ type: MeDto })
   get(@CurrentUser() user: AuthenticatedUser): Promise<Me> {
     return this.me.getProfile(user.id);
+  }
+
+  /** Returns what the caller may do (for building the navigation). */
+  @Get('access')
+  @ApiOperation({
+    summary: 'Own effective access',
+    description:
+      'Portal administration scope and the active subsystems with at least one live grant, with roles, scopes and permissions. The API still authorizes every request itself.',
+  })
+  @ApiOkResponse({ type: MeAccessDto })
+  effectiveAccess(@CurrentUser() user: AuthenticatedUser): Promise<MeAccess> {
+    return this.access.getEffectiveAccess(user);
   }
 
   /** Updates the own profile and preferences. */

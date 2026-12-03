@@ -19,6 +19,7 @@ import {
   lockActiveParent,
   lockExistingUnit,
   pageArgs,
+  removeGrantsOnUnit,
   searchWhere,
 } from './org-integrity.js';
 import { toPropertyDto } from './org.mappers.js';
@@ -151,13 +152,19 @@ export class PropertiesService {
         select: { id: true, userId: true },
       });
       await tx.adminScope.deleteMany({ where: { id: { in: scopes.map((s) => s.id) } } });
+      const grantHolders = await removeGrantsOnUnit(tx, 'PROPERTY', id);
       const after = await tx.property.update({ where: { id }, data: { deletedAt: new Date() } });
       await this.audit.record(tx, {
         action: AuditAction.PROPERTY_DELETED,
         entityType: ENTITY,
         entityId: id,
         before: { ...before, hubs: undefined, hubIds: before.hubs.map((h) => h.hubId) },
-        after: { ...after, hubIds: [], removedFromAdmins: scopes.map((s) => s.userId) },
+        after: {
+          ...after,
+          hubIds: [],
+          removedFromAdmins: scopes.map((s) => s.userId),
+          removedGrantsFrom: grantHolders,
+        },
       });
     });
     await this.access.invalidate();

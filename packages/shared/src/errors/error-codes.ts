@@ -87,6 +87,20 @@ export const ErrorCode = {
    * Admin's organization, or newly added while inactive (`details.scopes`).
    */
   ADMIN_SCOPE_INVALID: 'ADMIN_SCOPE_INVALID',
+
+  /** The subsystem is switched off by a Super Admin. */
+  SUBSYSTEM_DISABLED: 'SUBSYSTEM_DISABLED',
+  /**
+   * The caller has no grant in the subsystem that gives the required permission for the
+   * addressed unit (`details.permission`).
+   */
+  SUBSYSTEM_PERMISSION_DENIED: 'SUBSYSTEM_PERMISSION_DENIED',
+  /**
+   * Some grants of a request cannot be used: unknown subsystem or role, a scope level the
+   * subsystem does not support, a unit that is missing, deleted, of another organization
+   * or outside the caller's scope, or an expiry in the past (`details.grants`).
+   */
+  GRANT_INVALID: 'GRANT_INVALID',
 } as const;
 
 /** One of the {@link ErrorCode} values. */

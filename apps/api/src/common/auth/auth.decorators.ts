@@ -1,5 +1,5 @@
 import { createParamDecorator, type ExecutionContext, SetMetadata } from '@nestjs/common';
-import { type GlobalRole } from '@portal/shared';
+import { type GlobalRole, type GrantScopeType } from '@portal/shared';
 import { type FastifyRequest } from 'fastify';
 import { type AuthenticatedUser } from './authenticated-user.js';
 
@@ -14,6 +14,9 @@ export const ROLES_KEY = 'portal:roles';
 
 /** Metadata key set by {@link ManagedScope}. */
 export const MANAGED_SCOPE_KEY = 'portal:managedScope';
+
+/** Metadata key set by {@link RequireSubsystemPermission}. */
+export const SUBSYSTEM_PERMISSION_KEY = 'portal:subsystemPermission';
 
 /**
  * Opens a route to every signed-in user regardless of role (own profile, own sessions,
@@ -85,3 +88,35 @@ export const ManagedScope = (
   source: ManagedScopeOptions['source'],
   deny: ManagedScopeOptions['deny'] = 'entity',
 ): MethodDecorator => SetMetadata(MANAGED_SCOPE_KEY, { entity, source, deny });
+
+/** Options of {@link RequireSubsystemPermission}. */
+export interface SubsystemPermissionOptions {
+  /** Subsystem key from the manifest. */
+  subsystem: string;
+  /** Permission code from the manifest. */
+  permission: string;
+  /**
+   * The unit the request is about. With it, the permission must be granted on that unit
+   * or above it (downward inheritance); without it, a grant anywhere is enough.
+   */
+  scope?: {
+    type: GrantScopeType;
+    from: `param:${string}` | `body:${string}` | `query:${string}`;
+  };
+}
+
+/**
+ * Access policy of subsystem routes (plan.md section 7.5): the caller needs the given
+ * permission through a live grant (`SubsystemPermissionGuard`). It replaces `@Roles()`:
+ * portal roles give no subsystem access, not even to Super Admins. Can be set on the
+ * controller and overridden per handler.
+ * @param subsystem Subsystem key.
+ * @param permission Permission code.
+ * @param scope Where the addressed unit's id is (see {@link SubsystemPermissionOptions}).
+ */
+export const RequireSubsystemPermission = (
+  subsystem: string,
+  permission: string,
+  scope?: SubsystemPermissionOptions['scope'],
+): MethodDecorator & ClassDecorator =>
+  SetMetadata(SUBSYSTEM_PERMISSION_KEY, { subsystem, permission, scope });

@@ -262,7 +262,7 @@ Meaning of `user_subsystem_grants`: "User X has role R in subsystem Y **within s
 - [ ] Security headers (Helmet / Caddy): CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`.
 - [x] Input validation everywhere (DTO/Zod), no raw SQL built by concatenation.
 - [x] Secrets only from env / Docker secrets; `.env` in `.gitignore`.
-- [x] Audit: logins (successful/failed), role/grant/structure changes, password resets. (Grants are audited when they arrive in Phase 4.)
+- [x] Audit: logins (successful/failed), role/grant/structure changes, password resets. (Grants are audited since Phase 4.)
 - [ ] Future hooks: MFA (TOTP) – field and `SecondFactorProvider` interface; OIDC/SSO – `AuthProvider` interface.
 - [x] Seed the first `SUPER_ADMIN` from `SEED_SUPERADMIN_EMAIL` / `SEED_SUPERADMIN_PASSWORD` (with `must_change_password=true`). The seed is idempotent.
 
@@ -406,9 +406,9 @@ Each phase ends with: a working `docker compose up`, green tests, a commit (Conv
 - **Acceptance:** test matrix: SUPER_ADMIN / ADMIN (Property, HUB, out of scope) / USER × operations → expected `200/403/404`.
 
 ### Phase 4 – Subsystem registry and grants (backend)
-- [ ] `SubsystemRegistry`, `SubsystemManifest` contract (i18n-key based), DB synchronization.
-- [ ] Tables and endpoints for roles/permissions/grants, `SubsystemPermissionGuard`, `/me/access`.
-- [ ] `demo` subsystem (behind a flag) + `_template` + README "How to add a subsystem" (incl. how to add its translations).
+- [x] `SubsystemRegistry`, `SubsystemManifest` contract (i18n-key based), DB synchronization.
+- [x] Tables and endpoints for roles/permissions/grants, `SubsystemPermissionGuard`, `/me/access`.
+- [x] `demo` subsystem (behind a flag) + `_template` + README "How to add a subsystem" (incl. how to add its translations).
 - **Acceptance:** a user with a grant in `demo` sees and calls endpoints; without a grant `403`; downward scope inheritance works (tests).
 
 ### Phase 5 – Frontend: login and portal shell
@@ -546,3 +546,8 @@ _(Claude Code fills this in as it goes: date – decision – rationale.)_
 - 2026-12-03 – **`admin_scopes` keeps the planned polymorphic `scope_type` + `scope_id`** (no foreign key); integrity is kept by the services: units are locked while scopes are set, and deleting a property/HUB or leaving the ADMIN role removes the rows (audited).
 - 2026-12-03 – **`AccessService` tests run against the real database** (`test/access-rules.e2e-spec.ts`) instead of mocked unit tests: its logic is mostly query construction, which mocks would not verify. Guards keep pure unit tests.
 - 2026-12-03 – **`make migrate-dev` now also runs `prisma generate`**: Prisma 7's `migrate dev` no longer generates the client.
+- 2026-12-03 – **Phase 4 completed.** Web catalogs for the demo subsystem's i18n keys and the frontend side of subsystems come with Phase 5 (the keys live only in the manifest until then).
+- 2026-12-03 – **Roles are system roles from manifests only**: `subsystem_roles.is_system` stays for later, but there is no endpoint to create custom roles in Module 0 (idea). Sync makes permissions and system roles follow the manifest exactly; removed roles take their grants with them (cascade), and grants on levels a subsystem stops supporting are removed. Subsystems missing from the build are marked `registered = false` (hidden, 404, grants kept so a flag can bring them back). Sync runs in one transaction under a Postgres advisory lock and writes nothing (no audit) when nothing changed; changes are audited as `subsystem.synced` with no actor.
+- 2026-12-03 – **Subsystem API under `/api/v1/s/<key>/...`**, mirroring the frontend `/s/<key>`; every route there carries `@RequireSubsystemPermission(key, permission, scope?)` as its access policy (the route-policy test checks that such routes live under `/s/` and nowhere else). `SubsystemPermissionGuard` runs after `ScopeGuard`: unknown/unregistered subsystem 404, disabled 403 `SUBSYSTEM_DISABLED`, missing permission 403 `SUBSYSTEM_PERMISSION_DENIED` (with `details.permission`). Portal roles give no subsystem access (section 15 q5): Super Admins need grants too.
+- 2026-12-03 – **Grant evaluation** (`AccessService.hasPermission`): a grant covers its unit and everything below it; a target is covered by itself, its property, division and organization, and every live HUB containing its property. Department grants cover only that department (no upward inheritance). Deleted targets are covered by nothing. Without a `scope` on the route, a grant anywhere is enough (for overview routes; data must still be filtered by the subsystem). Expiry is checked at evaluation time, so expired grants need no cleanup or invalidation; grants are cached per user under the access-cache generation.
+- 2026-12-03 – **Who grants what**: Super Admins grant on any unit of the user's organization (any unit when the user has none); Admins see and replace grants only on their properties, the departments of those properties and their HUBs, for users in their scope (USER accounts only, like other writes); grants on divisions/organizations and elsewhere are invisible to them and kept. New grants need an ACTIVE unit and a future expiry. Grants live in `/users/:id/subsystem-grants` (section 10 lists them under users). Deleting a unit removes the grants on it in the same transaction (audited as `removedGrantsFrom`).

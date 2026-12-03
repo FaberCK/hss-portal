@@ -18,6 +18,7 @@ import {
   lockActiveParent,
   lockExistingUnit,
   pageArgs,
+  removeGrantsOnUnit,
   searchWhere,
 } from './org-integrity.js';
 import { toHubDto } from './org.mappers.js';
@@ -182,6 +183,7 @@ export class HubsService {
         select: { id: true, userId: true },
       });
       await tx.adminScope.deleteMany({ where: { id: { in: scopes.map((s) => s.id) } } });
+      const grantHolders = await removeGrantsOnUnit(tx, 'HUB', id);
       const after = await tx.hub.update({
         where: { id },
         data: { deletedAt: new Date() },
@@ -196,6 +198,7 @@ export class HubsService {
           ...toHubDto(after),
           deletedAt: after.deletedAt,
           removedFromAdmins: scopes.map((s) => s.userId),
+          removedGrantsFrom: grantHolders,
         },
       });
     });
