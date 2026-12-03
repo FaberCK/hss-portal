@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
 import { createInvitedUser, TEST_PASSWORD, type TestUser } from './db';
+import { linkToken, waitForMail } from './mailpit';
 import { t, type TestLocale } from './messages';
 
 /**
@@ -10,7 +11,7 @@ import { t, type TestLocale } from './messages';
  */
 export async function createActiveUser(
   request: APIRequestContext,
-  options: { locale?: TestLocale | null } = {},
+  options: { locale?: TestLocale | null; globalRole?: 'USER' | 'SUPER_ADMIN' } = {},
 ): Promise<TestUser> {
   const user = await createInvitedUser(options);
   const response = await request.post('/api/v1/auth/accept-invitation', {
@@ -64,9 +65,28 @@ export function greeting(page: Page, user: TestUser, locale: TestLocale) {
 }
 
 /**
- * The error alert of a form (Next's route announcer is an empty `alert` too).
+ * The error alert of a form on the page or in a dialog. Next's route announcer is an
+ * `alert` too (outside `main`; empty, or the page title after client navigation).
  * @param page Browser page.
  */
 export function formError(page: Page) {
-  return page.getByRole('alert').filter({ hasText: /\S/ });
+  return page.locator('main, [role="dialog"]').getByRole('alert').filter({ hasText: /\S/ });
+}
+
+/**
+ * Activates an account invited through the admin UI: reads the invitation e-mail from
+ * Mailpit and accepts it through the API.
+ * @param request Playwright API client.
+ * @param email The invited address.
+ */
+export async function acceptInvitationFromMail(
+  request: APIRequestContext,
+  email: string,
+): Promise<void> {
+  const mail = await waitForMail(email, (subject) => subject.length > 0);
+  const response = await request.post('/api/v1/auth/accept-invitation', {
+    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    data: { token: linkToken(mail), password: TEST_PASSWORD },
+  });
+  expect(response.status(), await response.text()).toBe(204);
 }

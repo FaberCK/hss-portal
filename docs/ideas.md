@@ -43,8 +43,12 @@ Out of scope for the current plan; collected here instead of being built (plan.m
 - **Per-user access cache invalidation** – any scope-relevant change currently invalidates
   every Admin's cached scope (one global generation). Fine while such changes are rare; with
   many Admins, track affected users instead.
-- **Admin audit view** – `GET /audit-logs` (plan.md section 10, "ADMIN: own scope only") is
-  not scheduled in any phase; it needs the same scope fragments (entity -> property).
+- **Audit scope at scale** – an Admin's audit filter lists the ids of departments and users
+  in scope (`IN (...)`) and is evaluated at read time, so scope changes also change the
+  visible history. Fine for Module 0's sizes; large scopes may want a stored
+  `property_id` on audit rows (scope at write time) and an index.
+- **Audit export / full-text search** – the audit view filters by event, object, actor and
+  dates; CSV export and searching inside `before`/`after` are not built.
 - **Partial unique index for one primary membership** – "at most one primary per user" is
   enforced in the service under a user-row lock; a partial unique index would back it up.
 - **Custom subsystem roles** – `subsystem_roles.is_system` is ready, but Module 0 only has
@@ -57,3 +61,5 @@ Out of scope for the current plan; collected here instead of being built (plan.m
   API, Postgres, Redis, Mailpit); a CI job could start it with compose and run them.
 - **Per-route message loading** – all web namespaces are sent on every request; with many
   subsystems, load `subsystems.<key>` only under `/s/<key>`.
+- **Admin panel polish** – drag-and-drop moving of units between parents, bulk user
+  actions (disable, grant), and a per-module "who has access" view are not built.

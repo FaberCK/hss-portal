@@ -255,6 +255,14 @@ const CASES: Case[] = [
     expected: [200, 200, 200, 403],
   },
 
+  // Audit log: Super Admin and Admins (entries filtered by scope, see audit-logs e2e).
+  {
+    name: 'list audit entries',
+    method: 'get',
+    request: () => ({ path: '/audit-logs' }),
+    expected: [200, 200, 200, 403],
+  },
+
   // Users: Super Admin; Admins read users of their properties, change USER accounts only.
   {
     name: 'list users',

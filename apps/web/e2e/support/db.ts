@@ -37,7 +37,7 @@ export interface TestUser {
  * @param options Profile language of the user (`null` = none).
  */
 export async function createInvitedUser(
-  options: { locale?: TestLocale | null } = {},
+  options: { locale?: TestLocale | null; globalRole?: 'USER' | 'SUPER_ADMIN' } = {},
 ): Promise<TestUser> {
   const id = randomUUID();
   const email = `user-${id}@${TEST_EMAIL_DOMAIN}`;
@@ -45,9 +45,9 @@ export async function createInvitedUser(
   const invitationToken = randomBytes(32).toString('base64url');
   const tokenHash = createHash('sha256').update(invitationToken).digest('hex');
   await db().query(
-    `INSERT INTO users (id, email, first_name, last_name, locale, updated_at)
-     VALUES ($1, $2, $3, 'Tester', $4, now())`,
-    [id, email, firstName, options.locale ?? null],
+    `INSERT INTO users (id, email, first_name, last_name, locale, global_role, updated_at)
+     VALUES ($1, $2, $3, 'Tester', $4, $5, now())`,
+    [id, email, firstName, options.locale ?? null, options.globalRole ?? 'USER'],
   );
   await db().query(
     `INSERT INTO invitations (id, user_id, email, token_hash, locale, expires_at)
@@ -85,6 +85,17 @@ export async function removeTestUsers(): Promise<void> {
      WHERE deleted_at IS NULL AND email LIKE $1`,
     [pattern],
   );
+  // Structure created through the admin UI by the tests (codes start with E2E).
+  for (const table of ['departments', 'properties', 'hubs', 'divisions']) {
+    await db().query(
+      `UPDATE ${table} SET deleted_at = now() WHERE deleted_at IS NULL AND code LIKE 'E2E%'`,
+    );
+  }
   await pool?.end();
   pool = undefined;
+}
+
+/** A unique unit code for this run (`E2E...`, removed by the teardown). */
+export function testCode(prefix: string): string {
+  return `E2E${prefix}${randomBytes(4).toString('hex').toUpperCase()}`;
 }

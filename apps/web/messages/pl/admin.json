@@ -1,0 +1,316 @@
+{
+  "nav": {
+    "label": "Sekcje administracji",
+    "structure": "Struktura",
+    "hubs": "HUB-y",
+    "users": "Użytkownicy",
+    "subsystems": "Moduły",
+    "audit": "Dziennik zdarzeń"
+  },
+  "noAccess": {
+    "title": "Brak dostępu",
+    "description": "Administracja jest dostępna tylko dla administratorów."
+  },
+  "common": {
+    "actions": {
+      "edit": "Edytuj",
+      "delete": "Usuń",
+      "cancel": "Anuluj",
+      "save": "Zapisz",
+      "create": "Utwórz",
+      "remove": "Usuń",
+      "clear": "Wyczyść filtry",
+      "close": "Zamknij",
+      "expand": "Pokaż: {name}",
+      "collapse": "Ukryj: {name}",
+      "showDetails": "Szczegóły",
+      "hideDetails": "Ukryj szczegóły",
+      "editNamed": "Edytuj: {name}",
+      "deleteNamed": "Usuń: {name}",
+      "removeNamed": "Usuń: {name}"
+    },
+    "status": {
+      "ACTIVE": "Aktywna",
+      "INACTIVE": "Nieaktywna"
+    },
+    "statusLabel": "Status",
+    "any": "Dowolny",
+    "saved": "Zmiany zostały zapisane.",
+    "pagination": {
+      "label": "Strony",
+      "summary": "{from}–{to} z {total}",
+      "previous": "Poprzednia strona",
+      "next": "Następna strona"
+    },
+    "confirmDelete": {
+      "title": "Usunąć {name}?",
+      "description": "Wpis zostanie usunięty z portalu. Jego historia pozostanie w dzienniku zdarzeń."
+    },
+    "empty": "Na razie nic tu nie ma."
+  },
+  "units": {
+    "fields": {
+      "name": "Nazwa",
+      "code": "Kod",
+      "codeHint": "Krótki identyfikator: litery, cyfry, „-” i „_”.",
+      "address": "Adres",
+      "description": "Opis",
+      "defaultLocale": "Domyślny język",
+      "defaultTimezone": "Domyślna strefa czasowa"
+    },
+    "add": {
+      "ORGANIZATION": "Dodaj organizację",
+      "DIVISION": "Dodaj dywizję",
+      "PROPERTY": "Dodaj obiekt",
+      "DEPARTMENT": "Dodaj dział",
+      "HUB": "Dodaj HUB"
+    },
+    "editTitle": "Edycja: {name}",
+    "addTitle": {
+      "ORGANIZATION": "Nowa organizacja",
+      "DIVISION": "Nowa dywizja w: {parent}",
+      "PROPERTY": "Nowy obiekt w: {parent}",
+      "DEPARTMENT": "Nowy dział w: {parent}",
+      "HUB": "Nowy HUB"
+    },
+    "addIn": {
+      "DIVISION": "Dodaj dywizję do: {parent}",
+      "PROPERTY": "Dodaj obiekt do: {parent}",
+      "DEPARTMENT": "Dodaj dział do: {parent}"
+    }
+  },
+  "structure": {
+    "title": "Struktura organizacyjna",
+    "description": "Organizacja, dywizje, obiekty i działy.",
+    "emptyTitle": "Brak organizacji",
+    "emptyDescription": "Utwórz organizację, aby zacząć budować strukturę.",
+    "emptyAdmin": "Nie zarządzasz jeszcze żadnym obiektem. Poproś Super Admina o przypisanie.",
+    "tree": "Drzewo struktury"
+  },
+  "hubs": {
+    "title": "HUB-y",
+    "description": "HUB-y grupują obiekty z różnych dywizji, na przykład według regionu.",
+    "properties": "Obiekty",
+    "propertyCount": "{count, plural, =0 {Brak obiektów} one {# obiekt} few {# obiekty} many {# obiektów} other {# obiektu}}",
+    "editProperties": "Edytuj obiekty",
+    "propertiesTitle": "Obiekty HUB-a {name}",
+    "propertiesDescription": "Zaznacz obiekty, które należą do tego HUB-a."
+  },
+  "users": {
+    "title": "Użytkownicy",
+    "description": "Konta, ich role, działy i dostęp do modułów.",
+    "add": "Dodaj użytkownika",
+    "filters": {
+      "label": "Filtruj użytkowników",
+      "search": "Szukaj",
+      "searchPlaceholder": "Imię, nazwisko lub e-mail",
+      "status": "Status",
+      "role": "Rola",
+      "property": "Obiekt",
+      "department": "Dział"
+    },
+    "columns": {
+      "name": "Imię i nazwisko",
+      "email": "E-mail",
+      "role": "Rola",
+      "status": "Status",
+      "lastLogin": "Ostatnie logowanie"
+    },
+    "never": "Nigdy",
+    "emptyTitle": "Nie znaleziono użytkowników",
+    "emptyDescription": "Żaden użytkownik nie pasuje do tych filtrów.",
+    "statuses": {
+      "INVITED": "Zaproszony",
+      "ACTIVE": "Aktywny",
+      "DISABLED": "Wyłączony",
+      "LOCKED": "Zablokowany"
+    },
+    "form": {
+      "newTitle": "Nowy użytkownik",
+      "newDescription": "Użytkownik otrzyma e-mail z zaproszeniem do ustawienia hasła.",
+      "email": "E-mail",
+      "firstName": "Imię",
+      "lastName": "Nazwisko",
+      "phone": "Telefon",
+      "role": "Rola",
+      "organization": "Organizacja",
+      "language": "Język",
+      "timezone": "Strefa czasowa",
+      "organizationDefault": "Domyślne dla organizacji",
+      "department": "Dział",
+      "departmentHint": "Gdzie pracuje użytkownik. Kolejne działy możesz dodać później.",
+      "departmentRequired": "Wybierz dział w jednym z Twoich obiektów.",
+      "create": "Utwórz i zaproś",
+      "noDepartment": "Bez działu"
+    },
+    "detail": {
+      "back": "Wszyscy użytkownicy",
+      "detailsTitle": "Konto",
+      "detailsDescription": "Imię i nazwisko, rola i preferencje. Adres e-mail jest loginem i nie można go zmienić.",
+      "readOnly": "To konto może zmienić tylko Super Admin.",
+      "self": "To Twoje konto. Swoje dane zmienisz w profilu.",
+      "history": "Historia w dzienniku zdarzeń",
+      "lastLogin": "Ostatnie logowanie: {date}",
+      "lockedUntil": "Zablokowane do {date}"
+    },
+    "actions": {
+      "title": "Działania na koncie",
+      "disable": "Wyłącz konto",
+      "enable": "Włącz konto",
+      "resetPassword": "Wyślij reset hasła",
+      "invite": "Wyślij zaproszenie ponownie",
+      "disableTitle": "Wyłączyć konto: {name}?",
+      "disableDescription": "Użytkownik zostanie wylogowany ze wszystkich urządzeń i nie zaloguje się, dopóki konto nie zostanie ponownie włączone.",
+      "disabled": "Konto zostało wyłączone.",
+      "enabled": "Konto zostało włączone.",
+      "resetSent": "Wysłano e-mail do resetowania hasła.",
+      "inviteSent": "Zaproszenie zostało wysłane ponownie."
+    },
+    "memberships": {
+      "title": "Działy",
+      "description": "Gdzie pracuje użytkownik. Dział główny jest wyświetlany jako pierwszy.",
+      "department": "Dział",
+      "primary": "Główny",
+      "position": "Stanowisko",
+      "add": "Dodaj dział",
+      "addLabel": "Dział do dodania",
+      "empty": "Brak działów.",
+      "primaryOf": "Dział główny: {name}",
+      "positionOf": "Stanowisko w: {name}"
+    },
+    "scopes": {
+      "title": "Zakres Admina",
+      "description": "Obiekty i HUB-y, którymi zarządza ten Admin. HUB obejmuje wszystkie swoje obiekty.",
+      "properties": "Obiekty",
+      "hubs": "HUB-y"
+    },
+    "grants": {
+      "title": "Dostęp do modułów",
+      "description": "Rola w module i miejsce, w którym obowiązuje; dostęp obejmuje wybraną jednostkę i wszystko poniżej.",
+      "module": "Moduł",
+      "role": "Rola",
+      "scope": "Obowiązuje w",
+      "expires": "Wygasa",
+      "never": "Bez daty końcowej",
+      "add": "Nadaj dostęp",
+      "empty": "Brak dostępu do modułów.",
+      "noModules": "Nie zarejestrowano żadnych modułów.",
+      "unit": "Jednostka",
+      "level": "Poziom",
+      "expiresHint": "Opcjonalnie. Dostęp kończy się z początkiem tego dnia.",
+      "unknownUnit": "Jednostka poza Twoim zakresem",
+      "chooseUnit": "Wybierz jednostkę",
+      "grantLabel": "{module}: {role}"
+    },
+    "nameFormat": "{lastName} {firstName}"
+  },
+  "subsystems": {
+    "title": "Moduły",
+    "description": "Zarejestrowane moduły, ich role i uprawnienia. Dostęp nadaje się każdemu użytkownikowi osobno.",
+    "key": "Klucz",
+    "roles": "Role",
+    "permissions": "Uprawnienia",
+    "enable": "Włącz",
+    "disable": "Wyłącz",
+    "disableTitle": "Wyłączyć moduł {name}?",
+    "disableDescription": "Nikt nie będzie mógł korzystać z modułu, dopóki nie zostanie ponownie włączony. Nadane dostępy zostaną zachowane.",
+    "statuses": {
+      "ACTIVE": "Włączony",
+      "DISABLED": "Wyłączony"
+    },
+    "empty": "Nie zarejestrowano żadnych modułów.",
+    "keyValue": "klucz: {key}",
+    "scopesValue": "Dostęp można nadać na poziomie: {scopes}",
+    "catalogToggle": "Role i uprawnienia"
+  },
+  "audit": {
+    "title": "Dziennik zdarzeń",
+    "description": "Zmiany i zdarzenia logowania, od najnowszych.",
+    "filters": {
+      "label": "Filtruj wpisy",
+      "action": "Zdarzenie",
+      "entityType": "Obiekt",
+      "from": "Od",
+      "to": "Do",
+      "entityValue": "Obiekt: {name}",
+      "actorValue": "Zmienione przez: {name}"
+    },
+    "columns": {
+      "time": "Czas",
+      "actor": "Zmienione przez",
+      "action": "Zdarzenie",
+      "entity": "Obiekt"
+    },
+    "system": "System",
+    "before": "Przed",
+    "after": "Po",
+    "origin": "IP {ip}",
+    "empty": "Żaden wpis nie pasuje do tych filtrów.",
+    "unknownAction": "Inne zdarzenie ({code})",
+    "entityTypes": {
+      "ORGANIZATION": "Organizacja",
+      "DIVISION": "Dywizja",
+      "PROPERTY": "Obiekt",
+      "DEPARTMENT": "Dział",
+      "HUB": "HUB",
+      "USER": "Użytkownik",
+      "SUBSYSTEM": "Moduł"
+    },
+    "actions": {
+      "organization": {
+        "created": "Utworzono organizację",
+        "updated": "Zmieniono organizację",
+        "deleted": "Usunięto organizację"
+      },
+      "division": {
+        "created": "Utworzono dywizję",
+        "updated": "Zmieniono dywizję",
+        "deleted": "Usunięto dywizję"
+      },
+      "property": {
+        "created": "Utworzono obiekt",
+        "updated": "Zmieniono obiekt",
+        "deleted": "Usunięto obiekt"
+      },
+      "department": {
+        "created": "Utworzono dział",
+        "updated": "Zmieniono dział",
+        "deleted": "Usunięto dział"
+      },
+      "hub": {
+        "created": "Utworzono HUB",
+        "updated": "Zmieniono HUB",
+        "deleted": "Usunięto HUB",
+        "properties_replaced": "Zmieniono obiekty HUB-a"
+      },
+      "auth": {
+        "login_succeeded": "Zalogowano",
+        "login_failed": "Nieudane logowanie",
+        "account_locked": "Konto zablokowane",
+        "logout": "Wylogowano",
+        "logout_all": "Wylogowano ze wszystkich urządzeń",
+        "refresh_reuse_detected": "Podejrzenie przejęcia sesji",
+        "password_changed": "Zmieniono hasło",
+        "password_reset_requested": "Poproszono o reset hasła",
+        "password_reset_completed": "Zresetowano hasło",
+        "invitation_accepted": "Przyjęto zaproszenie",
+        "session_revoked": "Wylogowano urządzenie"
+      },
+      "user": {
+        "created": "Utworzono użytkownika",
+        "updated": "Zmieniono użytkownika",
+        "disabled": "Wyłączono użytkownika",
+        "enabled": "Włączono użytkownika",
+        "invited": "Wysłano zaproszenie",
+        "profile_updated": "Użytkownik zmienił swój profil",
+        "memberships_replaced": "Zmieniono działy",
+        "admin_scopes_replaced": "Zmieniono zakres Admina",
+        "subsystem_grants_replaced": "Zmieniono dostęp do modułów"
+      },
+      "subsystem": {
+        "updated": "Przełączono moduł",
+        "synced": "Zaktualizowano katalog modułu"
+      }
+    }
+  }
+}

@@ -341,7 +341,7 @@ Common: pagination (cursor/offset), sorting, search, consistent error format (`{
 - [ ] Accessibility (WCAG AA – use Radix/shadcn, labels, focus, contrast); `lang` and `dir` attributes on `<html>` follow the active locale.
 - [x] Consistent states: loading (skeleton), empty, error, no permission (403).
 - [x] Next.js middleware redirects unauthenticated users to `/login` (with `returnTo`); real authorization is still on the API.
-- [ ] Confirmations for destructive operations; soft-delete instead of hard delete.
+- [x] Confirmations for destructive operations; soft-delete instead of hard delete.
 
 ---
 
@@ -419,10 +419,10 @@ Each phase ends with: a working `docker compose up`, green tests, a commit (Conv
 - **Acceptance:** Playwright tests: login, wrong password (localized error), logout, password reset, redirect of an unauthenticated user, language switch persisted per user.
 
 ### Phase 6 – Frontend: admin panel
-- [ ] Structure: tree + forms + HUBs.
-- [ ] Users: list, form, memberships, Admin scopes, subsystem access matrix.
-- [ ] Subsystems (preview), Audit (translated event labels).
-- [ ] UI element visibility according to `/me/access` (without relying on it for security).
+- [x] Structure: tree + forms + HUBs.
+- [x] Users: list, form, memberships, Admin scopes, subsystem access matrix.
+- [x] Subsystems (preview), Audit (translated event labels).
+- [x] UI element visibility according to `/me/access` (without relying on it for security).
 - **Acceptance:** e2e: Super Admin creates a structure → creates an Admin with a scope → the Admin logs in and sees/edits only their scope → the Admin grants a user access to `demo` → the user sees the tile. Every admin screen is fully translated in `en` and `pl`.
 
 ### Phase 7 – Hardening and VPS deployment
@@ -559,3 +559,8 @@ _(Claude Code fills this in as it goes: date – decision – rationale.)_
 - 2026-12-03 – **Subsystem frontend convention**: `apps/web/src/subsystems/<key>/` with a `WebSubsystem` (`key`, `icon`, `Page`) registered in `WEB_SUBSYSTEMS`; its texts live in the namespace file `messages/<locale>/subsystems.<key>.json`, nested under `subsystems.<key>` in the message tree (so manifest keys such as `subsystems.demo.permissions.notes.read` resolve unchanged). All namespaces are loaded on every request (small catalogs; per-route loading is an idea). `/s/<key>/...` shows a module only when `/me/access` lists the subsystem; the API still authorizes every call.
 - 2026-12-03 – **Forms never submit natively**: auth forms use `method="post"` and keep their submit button disabled until hydration (`useHydrated`). Found by Playwright: a login submitted before hydration was a GET that put the e-mail and password into the URL (and so into access logs). One-time link tokens are read from the URL fragment once (a ref survives Strict Mode's double effects) and removed from the address bar.
 - 2026-12-03 – **Playwright setup**: a `playwright` compose service (profile `tools`) runs the official Playwright image with the repo and dev `node_modules` mounted (the dev image is Alpine/musl, Playwright's browsers need glibc). Tests drive the running dev stack through Caddy (`http://caddy`, allowed via `allowedDevOrigins`), create invited users directly in the dev database (no Super Admin password or argon2 needed) and activate them through the real API, read e-mails from Mailpit's API, and soft-delete their `@e2e.test` accounts in the global teardown. `make test-ui` clears the `rl:*` rate-limit counters first. Not part of CI yet (idea).
+- 2026-12-04 – **Phase 6 completed.** Admin panel under `/admin` (structure tree with unit dialogs, HUBs with property assignment, users list with filters, user creation, account details and actions, departments, Admin scopes, module access, modules preview, audit log). Acceptance: Playwright `e2e/admin.spec.ts` (Super Admin builds a structure, creates an Admin with a property scope; the Admin sees and edits only that property, creates a user and grants `demo`; the user opens the tile), plus every admin screen in Polish and no administration for plain users.
+- 2026-12-04 – **`GET /audit-logs` for Admins = own scope, decided by the owner**: entries about their properties, the departments of those properties (deleted ones included, so history survives deletion), their HUBs, the users currently in their scope, and their own actions; one `AccessService.auditLogWhere()` fragment ANDed into the query, evaluated at request time (scope changes apply to history too). Filters (action, entity type/id, actor, date range) cannot widen it. IP and User-Agent are returned to Super Admins only. Entries carry `entityName`, resolved per page (unit name, user's full name, module key), so the UI needs no extra lookups.
+- 2026-12-04 – **Users list filters by property/department** (`propertyId`, `departmentId`: users with a live membership there), ANDed with the scope like every other filter.
+- 2026-12-04 – **Admin UI conventions**: `useAdminPermissions()` derives button visibility from `/me` and `/me/access` and the plan's rules, for the UI only (the API decides). All admin queries share the `admin` key prefix and every mutation invalidates it (and `/me/access`). Edit forms send only changed fields (`PATCH`); departments, Admin scopes and grants are edited as whole lists and saved with one `PUT` (the API's replace semantics). The structure tree from `GET /org/tree` is indexed once (`indexTree`) to label units by their path (`Division › Property`). Manifest texts are translated only under `subsystems.`; destructive actions (delete, disable account, turn a module off) ask for confirmation.
+- 2026-12-04 – **Playwright against the dev server**: a global setup requests every page once before the tests and the dev server keeps compiled pages (`onDemandEntries`), because each on-demand compile pushed a Fast Refresh rebuild to all open tabs, which aborted navigations and delayed hydration in parallel tests. Admin tests create the Super Admin directly in the database (invitation + real acceptance) and use `E2E…` unit codes that the teardown soft-deletes.

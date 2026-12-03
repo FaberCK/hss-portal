@@ -130,6 +130,10 @@ export const listUsersQuerySchema = listQuerySchema.extend({
   status: userStatusSchema.optional(),
   globalRole: globalRoleSchema.optional(),
   organizationId: idSchema.optional(),
+  /** Users with a membership in a live department of this property. */
+  propertyId: idSchema.optional(),
+  /** Users with a membership in this department. */
+  departmentId: idSchema.optional(),
   sort: z.enum(['lastName', 'email', 'createdAt', 'lastLoginAt']).default('lastName'),
 });
 /** Query of `GET /users`. */

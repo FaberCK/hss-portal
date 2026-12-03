@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List audit entries
+         * @description Newest first. Admins see entries about their scope and their own actions.
+         */
+        get: operations["AuditLogsController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -876,6 +896,33 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        AuditLogPageDto: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                action: string;
+                entityType: string;
+                /** Format: uuid */
+                entityId: string | null;
+                entityName: string | null;
+                actor: {
+                    /** Format: uuid */
+                    id: string;
+                    email: string;
+                    firstName: string;
+                    lastName: string;
+                } | null;
+                before: unknown;
+                after: unknown;
+                ip: string | null;
+                userAgent: string | null;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
         LoginDto: {
             email: string;
             password: string;
@@ -1479,6 +1526,61 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    AuditLogsController_list_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                action?: string;
+                entityType?: "ORGANIZATION" | "DIVISION" | "PROPERTY" | "DEPARTMENT" | "HUB" | "USER" | "SUBSYSTEM";
+                entityId?: string;
+                actorUserId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogPageDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED or BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description AUTH_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description Error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     HealthController_liveness: {
         parameters: {
             query?: never;
@@ -3880,6 +3982,8 @@ export interface operations {
                 status?: "INVITED" | "ACTIVE" | "DISABLED" | "LOCKED";
                 globalRole?: "SUPER_ADMIN" | "ADMIN" | "USER";
                 organizationId?: string;
+                propertyId?: string;
+                departmentId?: string;
                 sort?: "lastName" | "email" | "createdAt" | "lastLoginAt";
             };
             header?: never;

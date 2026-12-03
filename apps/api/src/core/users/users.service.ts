@@ -67,6 +67,21 @@ export class UsersService {
       status: query.status,
       globalRole: query.globalRole,
       organizationId: query.organizationId,
+      // Membership filters are ANDed with the scope below, so an Admin asking for a
+      // property outside their scope simply gets an empty list.
+      ...(query.propertyId || query.departmentId
+        ? {
+            memberships: {
+              some: {
+                department: {
+                  deletedAt: null,
+                  ...(query.propertyId ? { propertyId: query.propertyId } : {}),
+                  ...(query.departmentId ? { id: query.departmentId } : {}),
+                },
+              },
+            },
+          }
+        : {}),
       ...(query.search
         ? {
             OR: [

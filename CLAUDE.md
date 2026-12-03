@@ -17,7 +17,9 @@ plan.md, add to its Decision log, commit (Conventional Commits), report.
   `SubsystemPermissionGuard`, `/me/access`, `demo` subsystem, `_template`) – done.
 - Phase 5 (web: login/forgot/reset/accept-invitation, portal shell, profile, dashboard,
   `/s/[subsystem]`, OpenAPI client, silent refresh, Playwright acceptance tests) – done.
-- Next: Phase 6 (frontend: admin panel).
+- Phase 6 (admin panel `/admin`: structure, HUBs, users + departments/scopes/grants,
+  modules, audit log; `GET /audit-logs` with Admin own-scope filter) – done.
+- Next: Phase 7 (hardening and VPS deployment).
 - plan.md §15 answered (2026-12-02): HUB = property group; one org in UI; ADMIN cannot create
   structure or grant ADMIN; department membership optional; SUPER_ADMIN sees subsystem data
   only via grants; invitation-only accounts; no MFA/SSO in Module 0; `en` default + `pl`.
@@ -68,8 +70,9 @@ apps/api/            NestJS 12 (ESM) + Fastify. src/main.ts, app.module.ts (glob
 apps/web/            Next.js 16 App Router (webpack bundler). messages/<locale>/<ns>.json, src/i18n/
                      (request config, settings, message loading, locale/timezone cookie actions),
                      src/proxy.ts (redirect to /login), src/app ((public) auth pages, (portal) shell, profile,
-                     dashboard, s/[subsystem]), src/components (ui/ primitives, auth/, portal/), src/lib
-                     (api/ client + generated openapi.json/schema.d.ts, session queries, error messages),
+                     dashboard, s/[subsystem], admin/*), src/components (ui/ primitives, auth/, portal/,
+                     admin/), src/lib (api/ client + generated openapi.json/schema.d.ts, session queries,
+                     error messages, admin/ queries + permissions + unit helpers),
                      src/types/next-intl.d.ts (type-safe keys), src/subsystems/ (WEB_SUBSYSTEMS, demo/, README).
                      e2e/ = Playwright tests (playwright.config.ts).
 packages/shared/     Isomorphic code: locale registry (SUPPORTED_LOCALES, DEFAULT_LOCALE, LOCALE_METADATA),
@@ -182,6 +185,7 @@ docker-compose*.yml  base + dev override + prod override.
 - e2e helpers (`test/support/app.ts`): `resetState`, `createUser`, `signIn`,
   `signInAsSuperAdmin` (makes `t.http()` an authenticated agent), `t.mail.sent` (captured
   mail; `failing` simulates outages), `tokenFromMail`. `t.anon()` already sends the CSRF header.
+  `GET /audit-logs` is scoped by `access.auditLogWhere(scope, actorId)`.
   `buildAccessWorld(t)` (`test/support/access-world.ts`) builds two organizations, a
   property-scoped and a HUB-scoped Admin, and users with memberships. New tables must be
   added to the `TRUNCATE` in `resetState`. New endpoints: add rows to
@@ -207,7 +211,17 @@ form.handleSubmit(...)(e)}`. States: `PageSkeleton`, `StateMessage`, `LoadError`
   `users.locale`.
 - Playwright (`apps/web/e2e/`) runs in the `playwright` compose service against the dev
   stack (`http://caddy`); tests create `@e2e.test` users in the dev DB, read Mailpit, and
-  assert texts from the real catalogs (`e2e/support/messages.ts`).
+  assert texts from the real catalogs (`e2e/support/messages.ts`). A global setup warms
+  every page (add new pages to `e2e/support/global-setup.ts`): first compiles push Fast
+  Refresh to all tabs and break parallel tests. Units created by tests use `testCode()`
+  (`E2E...`) and are soft-deleted in teardown.
+- Admin panel (Phase 6): `src/lib/admin/` (`adminKeys` – every mutation invalidates
+  `adminKeys.all` + `sessionKeys.access`; `useAdminPermissions()` for visibility only;
+  `indexTree`/`unitLabel`; `unit-api.ts`). PATCH sends dirty fields only; memberships,
+  Admin scopes and grants are whole-list PUTs. Editors seeded from a query are keyed by
+  the entity id (not `dataUpdatedAt`, which would reset them after saving). Destructive
+  actions use `ConfirmDialog`. Audit labels: `admin.audit.actions.<entity>.<verb>` – add
+  one for every new `AuditAction`.
 
 ## How to add a subsystem
 

@@ -2,7 +2,8 @@
   "nav": {
     "main": "Main navigation",
     "dashboard": "Dashboard",
-    "skipToContent": "Skip to content"
+    "skipToContent": "Skip to content",
+    "admin": "Administration"
   },
   "userMenu": {
     "open": "Account menu",

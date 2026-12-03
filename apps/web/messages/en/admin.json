@@ -1,0 +1,316 @@
+{
+  "nav": {
+    "label": "Administration sections",
+    "structure": "Structure",
+    "hubs": "HUBs",
+    "users": "Users",
+    "subsystems": "Modules",
+    "audit": "Audit log"
+  },
+  "noAccess": {
+    "title": "No access",
+    "description": "The administration is available to administrators only."
+  },
+  "common": {
+    "actions": {
+      "edit": "Edit",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "save": "Save",
+      "create": "Create",
+      "remove": "Remove",
+      "clear": "Clear filters",
+      "close": "Close",
+      "expand": "Show {name}",
+      "collapse": "Hide {name}",
+      "showDetails": "Details",
+      "hideDetails": "Hide details",
+      "editNamed": "Edit {name}",
+      "deleteNamed": "Delete {name}",
+      "removeNamed": "Remove {name}"
+    },
+    "status": {
+      "ACTIVE": "Active",
+      "INACTIVE": "Inactive"
+    },
+    "statusLabel": "Status",
+    "any": "Any",
+    "saved": "Changes saved.",
+    "pagination": {
+      "label": "Pages",
+      "summary": "{from}–{to} of {total}",
+      "previous": "Previous page",
+      "next": "Next page"
+    },
+    "confirmDelete": {
+      "title": "Delete {name}?",
+      "description": "The entry is removed from the portal. Its history stays in the audit log."
+    },
+    "empty": "Nothing here yet."
+  },
+  "units": {
+    "fields": {
+      "name": "Name",
+      "code": "Code",
+      "codeHint": "Short identifier: letters, digits, \"-\" and \"_\".",
+      "address": "Address",
+      "description": "Description",
+      "defaultLocale": "Default language",
+      "defaultTimezone": "Default time zone"
+    },
+    "add": {
+      "ORGANIZATION": "Add organization",
+      "DIVISION": "Add division",
+      "PROPERTY": "Add property",
+      "DEPARTMENT": "Add department",
+      "HUB": "Add HUB"
+    },
+    "editTitle": "Edit {name}",
+    "addTitle": {
+      "ORGANIZATION": "New organization",
+      "DIVISION": "New division in {parent}",
+      "PROPERTY": "New property in {parent}",
+      "DEPARTMENT": "New department in {parent}",
+      "HUB": "New HUB"
+    },
+    "addIn": {
+      "DIVISION": "Add division to {parent}",
+      "PROPERTY": "Add property to {parent}",
+      "DEPARTMENT": "Add department to {parent}"
+    }
+  },
+  "structure": {
+    "title": "Organizational structure",
+    "description": "Organization, divisions, properties and departments.",
+    "emptyTitle": "No organization yet",
+    "emptyDescription": "Create the organization to start building the structure.",
+    "emptyAdmin": "You do not manage any property yet. Ask a Super Admin to assign one.",
+    "tree": "Structure tree"
+  },
+  "hubs": {
+    "title": "HUBs",
+    "description": "HUBs group properties across divisions, for example by region.",
+    "properties": "Properties",
+    "propertyCount": "{count, plural, =0 {No properties} one {# property} other {# properties}}",
+    "editProperties": "Edit properties",
+    "propertiesTitle": "Properties of {name}",
+    "propertiesDescription": "Select the properties that belong to this HUB."
+  },
+  "users": {
+    "title": "Users",
+    "description": "Accounts, their roles, departments and module access.",
+    "add": "Add user",
+    "filters": {
+      "label": "Filter users",
+      "search": "Search",
+      "searchPlaceholder": "Name or e-mail",
+      "status": "Status",
+      "role": "Role",
+      "property": "Property",
+      "department": "Department"
+    },
+    "columns": {
+      "name": "Name",
+      "email": "E-mail",
+      "role": "Role",
+      "status": "Status",
+      "lastLogin": "Last sign-in"
+    },
+    "never": "Never",
+    "emptyTitle": "No users found",
+    "emptyDescription": "No user matches these filters.",
+    "statuses": {
+      "INVITED": "Invited",
+      "ACTIVE": "Active",
+      "DISABLED": "Disabled",
+      "LOCKED": "Locked"
+    },
+    "form": {
+      "newTitle": "New user",
+      "newDescription": "The user receives an invitation e-mail to set a password.",
+      "email": "E-mail",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "phone": "Phone",
+      "role": "Role",
+      "organization": "Organization",
+      "language": "Language",
+      "timezone": "Time zone",
+      "organizationDefault": "Organization default",
+      "department": "Department",
+      "departmentHint": "Where the user works. You can add more departments later.",
+      "departmentRequired": "Choose a department in one of your properties.",
+      "create": "Create and invite",
+      "noDepartment": "No department"
+    },
+    "detail": {
+      "back": "All users",
+      "detailsTitle": "Account",
+      "detailsDescription": "Name, role and preferences. The e-mail address is the login and cannot be changed.",
+      "readOnly": "Only a Super Admin can change this account.",
+      "self": "This is your own account. Change your details in your profile.",
+      "history": "History in the audit log",
+      "lastLogin": "Last sign-in: {date}",
+      "lockedUntil": "Locked until {date}"
+    },
+    "actions": {
+      "title": "Account actions",
+      "disable": "Disable account",
+      "enable": "Enable account",
+      "resetPassword": "Send password reset",
+      "invite": "Send the invitation again",
+      "disableTitle": "Disable {name}?",
+      "disableDescription": "The user is signed out everywhere and cannot sign in until the account is enabled again.",
+      "disabled": "The account has been disabled.",
+      "enabled": "The account has been enabled.",
+      "resetSent": "A password reset e-mail has been sent.",
+      "inviteSent": "The invitation has been sent again."
+    },
+    "memberships": {
+      "title": "Departments",
+      "description": "Where the user works. The primary department is shown first.",
+      "department": "Department",
+      "primary": "Primary",
+      "position": "Position",
+      "add": "Add department",
+      "addLabel": "Department to add",
+      "empty": "No departments.",
+      "primaryOf": "Primary department: {name}",
+      "positionOf": "Position in {name}"
+    },
+    "scopes": {
+      "title": "Admin scope",
+      "description": "Properties and HUBs this Admin manages. A HUB gives all of its properties.",
+      "properties": "Properties",
+      "hubs": "HUBs"
+    },
+    "grants": {
+      "title": "Module access",
+      "description": "Role in a module and where it applies; access covers the chosen unit and everything below it.",
+      "module": "Module",
+      "role": "Role",
+      "scope": "Applies to",
+      "expires": "Expires",
+      "never": "No end date",
+      "add": "Grant access",
+      "empty": "No module access.",
+      "noModules": "No modules are registered.",
+      "unit": "Unit",
+      "level": "Level",
+      "expiresHint": "Optional. Access ends at the start of this day.",
+      "unknownUnit": "Unit outside your scope",
+      "chooseUnit": "Choose a unit",
+      "grantLabel": "{module}: {role}"
+    },
+    "nameFormat": "{lastName}, {firstName}"
+  },
+  "subsystems": {
+    "title": "Modules",
+    "description": "Registered modules, their roles and permissions. Access is granted per user.",
+    "key": "Key",
+    "roles": "Roles",
+    "permissions": "Permissions",
+    "enable": "Turn on",
+    "disable": "Turn off",
+    "disableTitle": "Turn off {name}?",
+    "disableDescription": "Nobody can use the module until it is turned on again. Grants are kept.",
+    "statuses": {
+      "ACTIVE": "On",
+      "DISABLED": "Off"
+    },
+    "empty": "No modules are registered.",
+    "keyValue": "key: {key}",
+    "scopesValue": "Can be granted on: {scopes}",
+    "catalogToggle": "Roles and permissions"
+  },
+  "audit": {
+    "title": "Audit log",
+    "description": "Changes and sign-in events, newest first.",
+    "filters": {
+      "label": "Filter entries",
+      "action": "Event",
+      "entityType": "Object",
+      "from": "From",
+      "to": "To",
+      "entityValue": "Object: {name}",
+      "actorValue": "Changed by: {name}"
+    },
+    "columns": {
+      "time": "Time",
+      "actor": "Changed by",
+      "action": "Event",
+      "entity": "Object"
+    },
+    "system": "System",
+    "before": "Before",
+    "after": "After",
+    "origin": "IP {ip}",
+    "empty": "No entries match these filters.",
+    "unknownAction": "Other event ({code})",
+    "entityTypes": {
+      "ORGANIZATION": "Organization",
+      "DIVISION": "Division",
+      "PROPERTY": "Property",
+      "DEPARTMENT": "Department",
+      "HUB": "HUB",
+      "USER": "User",
+      "SUBSYSTEM": "Module"
+    },
+    "actions": {
+      "organization": {
+        "created": "Organization created",
+        "updated": "Organization changed",
+        "deleted": "Organization deleted"
+      },
+      "division": {
+        "created": "Division created",
+        "updated": "Division changed",
+        "deleted": "Division deleted"
+      },
+      "property": {
+        "created": "Property created",
+        "updated": "Property changed",
+        "deleted": "Property deleted"
+      },
+      "department": {
+        "created": "Department created",
+        "updated": "Department changed",
+        "deleted": "Department deleted"
+      },
+      "hub": {
+        "created": "HUB created",
+        "updated": "HUB changed",
+        "deleted": "HUB deleted",
+        "properties_replaced": "HUB properties changed"
+      },
+      "auth": {
+        "login_succeeded": "Signed in",
+        "login_failed": "Sign-in failed",
+        "account_locked": "Account locked",
+        "logout": "Signed out",
+        "logout_all": "Signed out everywhere",
+        "refresh_reuse_detected": "Stolen session suspected",
+        "password_changed": "Password changed",
+        "password_reset_requested": "Password reset requested",
+        "password_reset_completed": "Password reset",
+        "invitation_accepted": "Invitation accepted",
+        "session_revoked": "Device signed out"
+      },
+      "user": {
+        "created": "User created",
+        "updated": "User changed",
+        "disabled": "User disabled",
+        "enabled": "User enabled",
+        "invited": "Invitation sent",
+        "profile_updated": "Profile changed by the user",
+        "memberships_replaced": "Departments changed",
+        "admin_scopes_replaced": "Admin scope changed",
+        "subsystem_grants_replaced": "Module access changed"
+      },
+      "subsystem": {
+        "updated": "Module switched",
+        "synced": "Module catalog updated"
+      }
+    }
+  }
+}

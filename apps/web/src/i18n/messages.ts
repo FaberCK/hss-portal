@@ -1,4 +1,5 @@
 import { type Locale, SOURCE_LOCALE } from '@portal/shared';
+import type adminCatalog from '../../messages/en/admin.json';
 import type authCatalog from '../../messages/en/auth.json';
 import type commonCatalog from '../../messages/en/common.json';
 import type errorsCatalog from '../../messages/en/errors.json';
@@ -14,7 +15,14 @@ import type demoCatalog from '../../messages/en/subsystems.demo.json';
  * which is nested under `subsystems` so the i18n keys of their manifests
  * (`subsystems.<key>.name`, ...) resolve directly (plan.md section 9.1).
  */
-export const NAMESPACES = ['common', 'auth', 'errors', 'portal', 'subsystems.demo'] as const;
+export const NAMESPACES = [
+  'common',
+  'auth',
+  'errors',
+  'portal',
+  'admin',
+  'subsystems.demo',
+] as const;
 
 /** A message namespace name. */
 export type Namespace = (typeof NAMESPACES)[number];
@@ -28,6 +36,7 @@ export interface Messages {
   auth: typeof authCatalog;
   errors: typeof errorsCatalog;
   portal: typeof portalCatalog;
+  admin: typeof adminCatalog;
   subsystems: { demo: typeof demoCatalog };
 }
 

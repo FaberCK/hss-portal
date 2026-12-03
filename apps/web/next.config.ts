@@ -22,6 +22,10 @@ const nextConfig: NextConfig = {
   // Dev server only: the Playwright container reaches the stack as http://caddy (compose
   // service name), and Next blocks its dev assets for hosts other than localhost.
   allowedDevOrigins: ['caddy'],
+  // Dev server only: keep compiled pages instead of disposing them after 60 s idle. Each
+  // recompile pushes a Fast Refresh rebuild to every open tab, which aborted navigations
+  // and delayed hydration in the Playwright suite once the admin pages were added.
+  onDemandEntries: { maxInactiveAge: 60 * 60 * 1000, pagesBufferLength: 100 },
 };
 
 export default withNextIntl(nextConfig);

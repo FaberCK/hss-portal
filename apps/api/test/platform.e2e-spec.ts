@@ -112,6 +112,7 @@ describe('Platform (e2e)', () => {
         ['get', '/api/v1/users/{id}/subsystem-grants'],
         ['put', '/api/v1/users/{id}/subsystem-grants'],
         ['get', '/api/v1/me/access'],
+        ['get', '/api/v1/audit-logs'],
         ['get', '/api/v1/subsystems'],
         ['patch', '/api/v1/subsystems/{key}'],
         ['get', '/api/v1/subsystems/{key}/roles'],

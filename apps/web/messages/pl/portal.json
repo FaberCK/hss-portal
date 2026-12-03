@@ -2,7 +2,8 @@
   "nav": {
     "main": "Nawigacja główna",
     "dashboard": "Pulpit",
-    "skipToContent": "Przejdź do treści"
+    "skipToContent": "Przejdź do treści",
+    "admin": "Administracja"
   },
   "userMenu": {
     "open": "Menu konta",

@@ -42,9 +42,12 @@ export type TestLocale = 'en' | 'pl';
  * @param params Placeholder values.
  */
 export function t(locale: TestLocale, key: string, params: Record<string, string> = {}): string {
-  const [namespace, ...rest] = key.split('.');
+  const parts = key.split('.');
+  // Subsystem catalogs are dotted namespaces: `subsystems.<key>` lives in `subsystems.<key>.json`.
+  const depth = parts[0] === 'subsystems' ? 2 : 1;
+  const namespace = parts.slice(0, depth).join('.');
   const file = path.resolve(import.meta.dirname, '../../messages', locale, `${namespace}.json`);
-  return lookup(file, rest.join('.'), params);
+  return lookup(file, parts.slice(depth).join('.'), params);
 }
 
 /**

@@ -47,6 +47,18 @@ describe('Access rules (e2e)', () => {
       expect((await aP.get(`${V1}/properties?organizationId=${w.orgB.id}`)).body.items).toEqual([]);
       expect((await aP.get(`${V1}/departments?propertyId=${w.P3.id}`)).body.items).toEqual([]);
       expect((await aP.get(`${V1}/users?organizationId=${w.orgB.id}`)).body.items).toEqual([]);
+      expect((await aP.get(`${V1}/users?propertyId=${w.P3.id}`)).body.items).toEqual([]);
+      expect((await aP.get(`${V1}/users?departmentId=${w.dep3.id}`)).body.items).toEqual([]);
+    });
+
+    it('users can be filtered by property and department', async () => {
+      const sa = w.callers.superAdmin;
+      const byProperty = (await sa.get(`${V1}/users?propertyId=${w.P1.id}`).expect(200)).body;
+      expect(idsOf(byProperty)).toEqual(sorted(w.ids.user, w.userP1.id, w.adminInP1.id));
+      const byDepartment = (await sa.get(`${V1}/users?departmentId=${w.dep3.id}`).expect(200)).body;
+      expect(idsOf(byDepartment)).toEqual([w.userP3.id]);
+      const both = await sa.get(`${V1}/users?propertyId=${w.P1.id}&departmentId=${w.dep3.id}`);
+      expect(both.body.items).toEqual([]);
     });
 
     it('users: those with a membership in a managed property, any role', async () => {

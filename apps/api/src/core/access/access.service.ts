@@ -336,6 +336,42 @@ export class AccessService {
     return { department: { propertyId: { in: scope.propertyIds } } };
   }
 
+  /**
+   * Audit entries the caller may read (plan.md section 10: "ADMIN: own scope only").
+   *
+   * Audit rows only carry `entityType` + `entityId` (no foreign keys, entities may be
+   * gone), so the scope is expanded into id lists here:
+   *  - the caller's own actions, wherever they happened;
+   *  - managed properties and assigned HUBs;
+   *  - departments of managed properties, including deleted ones, so their deletion
+   *    stays visible;
+   *  - users currently in scope (see {@link userWhere}).
+   * Organization, division and subsystem events are wider than any Admin scope. Scope is
+   * evaluated now, not at the time of the event: a property leaving the scope takes its
+   * history with it.
+   * @param scope The caller's scope.
+   * @param actorId The caller's user id.
+   */
+  async auditLogWhere(scope: AccessScope, actorId: string): Promise<Prisma.AuditLogWhereInput> {
+    if (scope.all) return {};
+    const [departments, users] = await Promise.all([
+      this.prisma.department.findMany({
+        where: { propertyId: { in: scope.propertyIds } },
+        select: { id: true },
+      }),
+      this.prisma.user.findMany({ where: this.userWhere(scope), select: { id: true } }),
+    ]);
+    return {
+      OR: [
+        { actorUserId: actorId },
+        { entityType: 'PROPERTY', entityId: { in: scope.propertyIds } },
+        { entityType: 'HUB', entityId: { in: scope.hubIds } },
+        { entityType: 'DEPARTMENT', entityId: { in: departments.map((d) => d.id) } },
+        { entityType: 'USER', entityId: { in: users.map((u) => u.id) } },
+      ],
+    };
+  }
+
   // --- Subsystem permissions --------------------------------------------------------------
 
   /**

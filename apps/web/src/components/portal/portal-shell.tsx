@@ -62,7 +62,7 @@ export function PortalShell({ locales, children }: { locales: Locale[]; children
               {common('appName')}
             </Link>
             {!mustChange ? (
-              <nav aria-label={t('main')}>
+              <nav aria-label={t('main')} className="flex gap-4">
                 <Link
                   href="/"
                   aria-current={pathname === '/' ? 'page' : undefined}
@@ -70,6 +70,17 @@ export function PortalShell({ locales, children }: { locales: Locale[]; children
                 >
                   {t('dashboard')}
                 </Link>
+                {/* Shown to administrators only; /admin checks the role again and the API
+                    authorizes every request. */}
+                {profile && profile.globalRole !== 'USER' ? (
+                  <Link
+                    href="/admin/structure"
+                    aria-current={pathname.startsWith('/admin') ? 'page' : undefined}
+                    className="text-sm text-muted-foreground hover:text-foreground aria-[current=page]:text-foreground"
+                  >
+                    {t('admin')}
+                  </Link>
+                ) : null}
               </nav>
             ) : null}
           </div>

@@ -7,6 +7,7 @@
  */
 export * from './access/access.schemas.js';
 export * from './audit/audit-actions.js';
+export * from './audit/audit.schemas.js';
 export * from './auth/auth.schemas.js';
 export * from './common/pagination.js';
 export * from './errors/error-codes.js';
