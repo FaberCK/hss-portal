@@ -6,6 +6,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # deploy.yml runs the whole suite before it publishes images.
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}

@@ -32,3 +32,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 *.log
+
+# Operations state on a deployment host (scripts/): deployed tag and backups
+.deploy/
+backups/

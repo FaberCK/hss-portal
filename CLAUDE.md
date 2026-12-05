@@ -22,28 +22,35 @@ plan.md, add to its Decision log, commit (Conventional Commits), report.
 - Phase 6a (change requests 2026-12-05: department catalog per organization +
   `property_departments`, user EID as login name, e-mail change with confirmation, membership
   picker filters + "add all departments") – done. plan.md §15 Q12 records the decisions.
-- Next: Phase 7 (hardening and VPS deployment).
+- Phase 7 (CSP + security headers, `pnpm audit` overrides, deploy pipeline GitHub Actions +
+  GHCR + `scripts/deploy.sh`, backups to S3-compatible storage, token retention job,
+  docs/operations.md, k6 load test + index review) – done; verified on a stand-in VPS, the
+  owner runs the real VPS acceptance following docs/operations.md.
+- Module 0 is complete. New work = new plan items (subsystems) or docs/ideas.md.
 - plan.md §15 answered (2026-12-02): HUB = property group; one org in UI; ADMIN cannot create
   structure or grant ADMIN; department membership optional; SUPER_ADMIN sees subsystem data
   only via grants; invitation-only accounts; no MFA/SSO in Module 0; `en` default + `pl`.
-  Q8–Q10 (branding, retention, VPS) open until Phase 7.
+  2026-12-05: Q9 retention = purge expired tokens after 30 days, audit kept forever; Q10 =
+  owner deploys on their VPS (GitHub Actions + GHCR, backups to S3). Q8 branding still open.
 
 ## Commands (everything runs in containers; host needs Docker + make)
 
-| Task                                         | Command                                                                                                             |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Start dev stack (creates `.env` if missing)  | `make up` → http://localhost:8080                                                                                   |
-| Stop / stop + wipe volumes                   | `make down` / `make clean`                                                                                          |
-| Logs                                         | `make logs` or `make logs S=api`                                                                                    |
-| Install deps after editing a `package.json`  | `make install`                                                                                                      |
-| Shell with repo + node_modules               | `make sh` (then `pnpm add -F @portal/api <pkg>`, ...)                                                               |
-| Full CI suite                                | `make check`                                                                                                        |
-| Lint+format / typecheck / unit / e2e / i18n  | `make lint` / `make typecheck` / `make test` / `make test-e2e` / `make i18n-check`                                  |
-| Browser tests (Playwright, stack must be up) | `make test-ui` (report: `apps/web/playwright-report`)                                                               |
-| API changed -> web client types              | `make openapi` (rewrites `apps/web/src/lib/api/openapi.json` + `schema.d.ts`)                                       |
-| Migrations / new migration                   | `make migrate` / `make migrate-dev NAME=add_x` (stack must be up)                                                   |
-| Demo seed / reset dev DB (+ seed)            | `make seed` / `make db-reset`                                                                                       |
-| Production images + local smoke test         | `make prod-build`, `make prod-up` (`CADDY_HTTP_PORT=8081 CADDY_HTTPS_PORT=8443` to avoid clashes), `make prod-down` |
+| Task                                         | Command                                                                                                                 |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Start dev stack (creates `.env` if missing)  | `make up` → http://localhost:8080                                                                                       |
+| Stop / stop + wipe volumes                   | `make down` / `make clean`                                                                                              |
+| Logs                                         | `make logs` or `make logs S=api`                                                                                        |
+| Install deps after editing a `package.json`  | `make install`                                                                                                          |
+| Shell with repo + node_modules               | `make sh` (then `pnpm add -F @portal/api <pkg>`, ...)                                                                   |
+| Full CI suite                                | `make check`                                                                                                            |
+| Lint+format / typecheck / unit / e2e / i18n  | `make lint` / `make typecheck` / `make test` / `make test-e2e` / `make i18n-check`                                      |
+| Browser tests (Playwright, stack must be up) | `make test-ui` (report: `apps/web/playwright-report`)                                                                   |
+| API changed -> web client types              | `make openapi` (rewrites `apps/web/src/lib/api/openapi.json` + `schema.d.ts`)                                           |
+| Migrations / new migration                   | `make migrate` / `make migrate-dev NAME=add_x` (stack must be up)                                                       |
+| Demo seed / reset dev DB (+ seed)            | `make seed` / `make db-reset`                                                                                           |
+| Production images + local smoke test         | `make prod-build`, `make prod-up` (`CADDY_HTTP_PORT=8081 CADDY_HTTPS_PORT=8443` to avoid clashes), `make prod-down`     |
+| Deploy / rollback / backup (on the VPS)      | `scripts/deploy.sh <tag>`, `scripts/rollback.sh`, `scripts/backup.sh`, `scripts/restore.sh <dump>` (docs/operations.md) |
+| Login load test (k6)                         | docs/load-testing.md (`load/login.js`)                                                                                  |
 
 No `make` (plain Windows)? Every target is a `docker compose -f docker-compose.yml -f
 docker-compose.dev.yml ...` one-liner – see the Makefile. Tooling one-offs use
@@ -82,8 +89,12 @@ packages/shared/     Isomorphic code: locale registry (SUPPORTED_LOCALES, DEFAUL
                      resolveLocale(). Built with tsc to dist/ (`shared` dev service rebuilds on change).
 packages/config/     tsconfig bases (node.json, nextjs.json), ESLint flat config + local rules.
 packages/i18n-tools/ `pnpm i18n:check` implementation (config: /i18n.config.json).
-docker/              dev.Dockerfile (toolchain only), api/web multi-stage prod Dockerfiles, caddy/Caddyfile.
-docker-compose*.yml  base + dev override + prod override.
+docker/              dev.Dockerfile (toolchain only), api/web multi-stage prod Dockerfiles, caddy/Caddyfile
+                     (security headers; the page CSP comes from apps/web/src/proxy.ts + src/lib/csp.ts).
+docker-compose*.yml  base + dev override + prod override (log rotation, migrate one-off).
+scripts/             VPS operations (POSIX sh, run on the host): compose.sh wrapper, deploy/rollback/smoke,
+                     backup/restore. .github/workflows: ci.yml (also reusable), deploy.yml (tag -> GHCR -> SSH).
+load/                k6 scripts. docs/: operations.md, load-testing.md, i18n.md, ideas.md.
 ```
 
 ## Conventions (mandatory)
@@ -159,6 +170,15 @@ docker-compose*.yml  base + dev override + prod override.
   parser and cookies. New entry points/tests must do the same or Fastify throws
   `FST_ERR_CTP_ALREADY_PRESENT`.
 - Prisma `orderBy` with `nulls: 'first'|'last'` only works on nullable columns (500 otherwise).
+- **CSP** (Phase 7): scripts run only with the per-request nonce (`'strict-dynamic'`); an
+  inline `<script>` needs `nonce` from `headers().get(NONCE_HEADER)`. New origins (CDN,
+  analytics, images) must be added to `src/lib/csp.ts`. API responses carry a deny-all CSP.
+- **Ops scripts** are POSIX sh for a Linux host; `.gitattributes` keeps them LF. Deploys
+  pull only the portal images; Postgres/Redis/Caddy updates are a separate step.
+- **New token-like tables** (expiring rows) belong in `core/retention/purge-expired.ts`
+  (daily `dist/cli/purge-expired.js`) and its e2e test.
+- `pnpm audit` overrides live in `pnpm-workspace.yaml` (`overrides:`); after changing them run
+  `pnpm install --no-frozen-lockfile` in `make sh`.
 - `pnpm deploy` in the API image runs with `--ignore-scripts` (postinstall `prisma generate`
   fails outside the workspace; the client is already compiled into `dist/`).
 

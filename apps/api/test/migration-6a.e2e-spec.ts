@@ -208,7 +208,7 @@ describe('Phase 6a migration (e2e)', () => {
     expect(rowsB).toHaveLength(1);
     expect(rowsB[0]!.id).not.toBe(kitchen!.id);
     // Catalog ids are new: no old department id is reused for a catalog row.
-    const oldIds = [ids.kitchenP1, ids.kitchenP2, ids.barP1, ids.spaP2, ids.kitchenB];
+    const oldIds: string[] = [ids.kitchenP1, ids.kitchenP2, ids.barP1, ids.spaP2, ids.kitchenB];
     expect([...rowsA, ...rowsB].some((r) => oldIds.includes(r.id))).toBe(false);
   });
 

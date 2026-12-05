@@ -272,7 +272,8 @@
       "DEPARTMENT": "Dział",
       "HUB": "HUB",
       "USER": "Użytkownik",
-      "SUBSYSTEM": "Moduł"
+      "SUBSYSTEM": "Moduł",
+      "SYSTEM": "System"
     },
     "actions": {
       "organization": {
@@ -331,6 +332,9 @@
       "subsystem": {
         "updated": "Przełączono moduł",
         "synced": "Zaktualizowano katalog modułu"
+      },
+      "system": {
+        "tokens_purged": "Usunięto wygasłe sesje i linki"
       }
     }
   },

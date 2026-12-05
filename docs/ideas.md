@@ -69,3 +69,14 @@ Out of scope for the current plan; collected here instead of being built (plan.m
   "cancel request" (a newer request revokes the older link).
 - **Department names per Property** – a catalog Department has one name everywhere; a
   per-Property display name or description on `property_departments` could come later.
+- **GDPR tooling** – export of one person's data and erasure (anonymizing the account and
+  its audit entries) are not built; retention covers expired tokens only (plan.md 15 Q9).
+- **Client-side encrypted backups** – dumps rely on the bucket's encryption at rest; an
+  `age`/GPG step in `scripts/backup.sh` would keep the provider from reading them.
+- **Monitoring and alerting** – uptime checks of `/api/health/ready`, disk space, failed
+  backups and certificate expiry are not wired to any alerting yet.
+- **`__Host-` cookie prefix** – the auth cookies are host-only and Secure already; renaming
+  the access cookie to `__Host-access_token` would let browsers enforce it (the refresh
+  cookie's path rules the prefix out).
+- **Staging environment** – a second compose project on the VPS (other ports/host name)
+  deployed from `main` before tags go to production.

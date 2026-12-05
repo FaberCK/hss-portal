@@ -272,7 +272,8 @@
       "DEPARTMENT": "Department",
       "HUB": "HUB",
       "USER": "User",
-      "SUBSYSTEM": "Module"
+      "SUBSYSTEM": "Module",
+      "SYSTEM": "System"
     },
     "actions": {
       "organization": {
@@ -331,6 +332,9 @@
       "subsystem": {
         "updated": "Module switched",
         "synced": "Module catalog updated"
+      },
+      "system": {
+        "tokens_purged": "Expired sign-ins and links removed"
       }
     }
   },

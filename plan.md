@@ -442,11 +442,12 @@ Requested by the project owner after Phase 6; details decided in section 15, Q12
 - **Acceptance:** API e2e for the catalog and assignments (Super Admin vs Admin vs User, out-of-scope = 404), the migration keeps existing memberships/grants working (test on data created with the old model), EID validation and uniqueness; Playwright: Super Admin creates catalog Departments → Admin assigns them to own Property → Admin adds a user to all Departments of that Property with one click and sets the user's EID; both locales.
 
 ### Phase 7 – Hardening and VPS deployment
-- [ ] Security headers, CSP, cookie review, dependency review (`pnpm audit`).
-- [ ] Prod images, `docker-compose.prod.yml`, Caddy with TLS, deploy pipeline, backup + restore procedure.
-- [ ] `docs/operations.md` (deploy, rollback, migrations, backup, secret rotation, creating the first Super Admin) and `docs/i18n.md` – in English.
-- [ ] Basic login load test (e.g. k6) and DB index review.
+- [x] Security headers, CSP, cookie review, dependency review (`pnpm audit`).
+- [x] Prod images, `docker-compose.prod.yml`, Caddy with TLS, deploy pipeline, backup + restore procedure.
+- [x] `docs/operations.md` (deploy, rollback, migrations, backup, secret rotation, creating the first Super Admin) and `docs/i18n.md` – in English.
+- [x] Basic login load test (e.g. k6) and DB index review.
 - **Acceptance:** deployment from scratch on a clean VPS following the docs; smoke tests green; rollback verified.
+  - Verified 2026-12-05 on a stand-in VPS (bundle-only directory, images pulled from a registry, TLS via Caddy, smoke tests, backup with S3 upload, restore, rollback to a release that does not know the newest migration). The run on the real VPS is done by the project owner following docs/operations.md (section 15 Q10).
 
 ---
 
@@ -478,11 +479,11 @@ Adopt the stated defaults until the project owner decides otherwise (record them
 7. **MFA / SSO (Microsoft Entra ID, Google)** – when and for whom?
    - **Decided 2026-12-02:** not in Module 0; auth code keeps a seam for TOTP MFA and Entra ID/Google SSO (docs/ideas.md).
 8. **Domain, portal name, branding** – working name, domain and colors.
-   - **Open** (needed by Phase 7): working name "Portal", placeholder domain and default shadcn theme until decided.
+   - **Open:** working name "Portal", placeholder domain and default shadcn theme until decided; nothing in Phase 7 depends on it (the domain is configuration: `SITE_ADDRESS`, `APP_URL`).
 9. **Data retention** – how long to keep audit logs and sessions; GDPR requirements (user data export/erasure).
-   - **Open** (needed by Phase 7): audit logs kept indefinitely and sessions per section 8 until decided; no purge jobs yet.
+   - **Decided 2026-12-05:** purge expired tokens only – sessions and e-mail links (password reset, invitation, e-mail change) are deleted 30 days after they ended, by a daily job; the audit log is kept indefinitely. GDPR export/erasure is not part of Module 0 (docs/ideas.md).
 10. **VPS parameters** – RAM/CPU/disk (affects container limits and backup strategy).
-   - **Open** (needed by Phase 7): container limits and backups are sized when the VPS is known.
+   - **Decided 2026-12-05:** the owner deploys on their own VPS following docs/operations.md (sized for 2 vCPU / 4 GB); releases go through GitHub Actions + GHCR; nightly `pg_dump` with 14 days of local copies and off-site copies in S3-compatible storage. No container limits: one portal per VPS, and the load test showed the API's CPU as the only bottleneck.
 11. **Languages** – besides `en` and `pl`, which languages are planned and who provides translations? Which locale is the default? Should unit names (Division/Property/Department/HUB) be translatable?
    - **Decided 2026-12-02:** `en` + `pl`; `en` is the default/fallback (an organization may default to `pl`); unit names stay single-language (translatable names in docs/ideas.md).
 12. **Change requests of 2026-12-05 (Phase 6a)**
@@ -591,3 +592,12 @@ _(Claude Code fills this in as it goes: date – decision – rationale.)_
 - 2026-12-05 – **Login by EID or e-mail** (`{ login, password }`): a value with `@` is an e-mail (lower-cased), otherwise an EID (upper-cased). The failure counter belongs to the account (`accountFailureKey(userId)`), so failures by EID and by e-mail lock the same account; unknown identifiers lock per typed value as before and are audited with reason `UNKNOWN_LOGIN`. EIDs of deleted accounts stay taken (like e-mails). The Super Admin seed reads `SEED_SUPERADMIN_EID` (default `SUPERADMIN`) and gives an existing seeded account without an EID that value, since no screen lets an administrator set their own EID.
 - 2026-12-05 – **E-mail change flow**: the own request needs the current password; an Admin may request it for USER accounts in scope (`@ManagedScope`). A newer request revokes older links; the link (24 h, in the fragment, `/confirm-email`) changes the address only after an explicit click (mail scanners open links), re-checks uniqueness, revokes all sessions and then mails a notice to the old address (best effort). Requests are rate-limited per account, confirmations per IP. A failed mail answers 503 and the request can simply be repeated.
 - 2026-12-05 – **Membership editor tools are client-side**: the name/Property filter and "add all departments of a Property or HUB" work on the scope-filtered `GET /org/tree`, so they only ever offer Departments in the caller's scope (and of ACTIVE units); the result is saved with the existing whole-list `PUT /users/:id/memberships`, which checks everything again.
+- 2026-12-05 – **Phase 7 completed** (acceptance on the real VPS by the owner, section 15 Q10).
+- 2026-12-05 – **CSP with a per-request nonce in the web app, other headers in Caddy**: `src/proxy.ts` sets `script-src 'self' 'nonce-…' 'strict-dynamic'` (plus `'unsafe-eval'` in dev for React Refresh) on the request and response, Next applies the nonce to its scripts and next-themes gets it as a prop; styles allow `'unsafe-inline'` (Next and Radix inject style attributes). Every page is therefore rendered per request, which the portal already did (cookies). Caddy adds HSTS, `nosniff`, `X-Frame-Options: DENY`, Referrer-Policy, Permissions-Policy, COOP/CORP to every response and `Cache-Control: no-store` plus a deny-all CSP to `/api/*`. The web container gets only its three locale variables, no secrets.
+- 2026-12-05 – **Cookie review**: auth cookies are `HttpOnly`, `SameSite=Lax`, host-only and `Secure` in production; the preference cookies use the same attributes. No change needed.
+- 2026-12-05 – **`pnpm audit` findings fixed with overrides** in `pnpm-workspace.yaml` (`effect` via the Prisma CLI, which the prod migrate job runs; `minimatch` via `@nestjs/cli`); remove them once the parents ship the fixes.
+- 2026-12-05 – **Deployment model**: the VPS holds only compose files, the Caddyfile, `scripts/` and `.env`; `deploy.yml` (on a `v*` tag, after the full CI as a reusable workflow) pushes immutable tags to GHCR and runs `scripts/deploy.sh <tag>` over SSH (host key pinned via a secret). The deployed tag lives in `.deploy/release.env`, so `.env` is never rewritten. Deploys pull only the portal images first (a registry failure changes nothing) and never update Postgres/Redis/Caddy, so a rollback cannot either; a failed start or smoke test is reported, not rolled back automatically (an operator decides).
+- 2026-12-05 – **Rollback = images only; migrations forward-only and expand/contract**, so the previous release runs on the new schema; `prisma migrate deploy` of an older image ignores newer applied migrations (verified).
+- 2026-12-05 – **Backups**: `pg_dump -Fc` in the postgres container, verified with `pg_restore --list` before it counts, 14 days local, upload via the `amazon/aws-cli` image with the dump on stdin and credentials passed by name in the environment (never in a command line). Restore runs in one transaction and flushes Redis (cached scopes and grants belong to the old data).
+- 2026-12-05 – **Token retention job** (`node dist/cli/purge-expired.js`, cron): sessions are deleted per family and only when the whole family ended before the cutoff, because rotated rows of a live family are what refresh-token reuse detection matches; each run writes one `system.tokens_purged` audit entry (entity type `SYSTEM`, visible to Super Admins only).
+- 2026-12-05 – **Load test and indexes**: k6 sign-in baseline ~33 sign-ins/s on 4 CPUs, limited by Argon2id in the API (docs/load-testing.md). Index review: no new indexes – composite audit indexes were measured on 300k rows and brought no gain; unindexed FKs are "who did it" columns and `subsystem_id`, never filtered by.

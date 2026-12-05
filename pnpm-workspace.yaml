@@ -17,3 +17,11 @@ allowBuilds:
 
 # pnpm's minimumReleaseAge (default on) keeps freshly published versions out until they
 # have aged; prefer pinning a mature version over adding exclusions here.
+
+# Security fixes for transitive dependencies (`pnpm audit`, plan.md Phase 7). Remove an
+# entry once the parent package ships the patched version itself.
+overrides:
+  # GHSA-7589-6fvf-x4pw (ReDoS), via prisma > @prisma/config; the prod migrate job runs it.
+  effect: '>=3.22.1 <4'
+  # GHSA-3924-r96c-gp9w, via @nestjs/cli (dev only).
+  minimatch@>=11.0.6 <11.0.10: '^11.0.10'

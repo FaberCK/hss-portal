@@ -45,6 +45,8 @@ export const AuditAction = {
   USER_EMAIL_CHANGED: 'user.email_changed',
   SUBSYSTEM_UPDATED: 'subsystem.updated',
   SUBSYSTEM_SYNCED: 'subsystem.synced',
+  /** Daily removal of ended sessions and used/expired links (plan.md Phase 7). */
+  SYSTEM_TOKENS_PURGED: 'system.tokens_purged',
 } as const;
 
 /** One of the {@link AuditAction} values. */

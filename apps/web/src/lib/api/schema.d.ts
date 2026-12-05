@@ -1656,7 +1656,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 action?: string;
-                entityType?: "ORGANIZATION" | "DIVISION" | "PROPERTY" | "DEPARTMENT" | "HUB" | "USER" | "SUBSYSTEM";
+                entityType?: "ORGANIZATION" | "DIVISION" | "PROPERTY" | "DEPARTMENT" | "HUB" | "USER" | "SUBSYSTEM" | "SYSTEM";
                 entityId?: string;
                 actorUserId?: string;
                 from?: string;

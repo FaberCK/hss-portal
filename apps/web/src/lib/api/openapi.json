@@ -51,7 +51,8 @@
                 "DEPARTMENT",
                 "HUB",
                 "USER",
-                "SUBSYSTEM"
+                "SUBSYSTEM",
+                "SYSTEM"
               ]
             }
           },

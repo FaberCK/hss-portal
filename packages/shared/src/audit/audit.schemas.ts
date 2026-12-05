@@ -15,6 +15,7 @@ export const auditEntityTypeSchema = z.enum([
   'HUB',
   'USER',
   'SUBSYSTEM',
+  'SYSTEM',
 ]);
 /** Kind of entity an audit entry is about. */
 export type AuditEntityType = z.infer<typeof auditEntityTypeSchema>;
