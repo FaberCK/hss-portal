@@ -27,7 +27,11 @@ VPS (Docker only, no source code):
 ## 1. VPS setup (once)
 
 Tested target: Ubuntu 24.04 LTS, 2 vCPU, 4 GB RAM, 40 GB disk (the stack idles at about
-1 GB RAM). Any Linux with Docker Engine 25+ and the Compose plugin works.
+1 GB RAM). Any Linux with Docker Engine 25+ and the Compose plugin v2.20+ works.
+
+**First time on a server?** [vps-setup.md](vps-setup.md) walks through steps 1–3 in
+detail for Ubuntu 24.04: SSH keys, an admin user, the firewall, and Docker installed from
+Docker's own apt repository. The short version follows.
 
 1. **DNS:** an `A` (and `AAAA`, if IPv6) record for the portal host name, e.g.
    `portal.example.com`, pointing at the VPS. Caddy needs it before the first start to get
@@ -36,7 +40,7 @@ Tested target: Ubuntu 24.04 LTS, 2 vCPU, 4 GB RAM, 40 GB disk (the stack idles a
 
    ```sh
    apt update && apt -y upgrade && apt -y install ca-certificates curl unattended-upgrades
-   curl -fsSL https://get.docker.com | sh          # Docker Engine + Compose plugin
+   # Docker Engine + Compose plugin from Docker's apt repository: vps-setup.md section 7
    adduser --disabled-password --gecos '' deploy && usermod -aG docker deploy
    mkdir -p /opt/hss-portal && chown deploy:deploy /opt/hss-portal
    ```

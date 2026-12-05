@@ -94,7 +94,8 @@ docker/              dev.Dockerfile (toolchain only), api/web multi-stage prod D
 docker-compose*.yml  base + dev override + prod override (log rotation, migrate one-off).
 scripts/             VPS operations (POSIX sh, run on the host): compose.sh wrapper, deploy/rollback/smoke,
                      backup/restore. .github/workflows: ci.yml (also reusable), deploy.yml (tag -> GHCR -> SSH).
-load/                k6 scripts. docs/: operations.md, load-testing.md, i18n.md, ideas.md.
+load/                k6 scripts. docs/: operations.md, vps-setup.md (Ubuntu 24.04 + Docker, beginners),
+                     load-testing.md, i18n.md, ideas.md.
 ```
 
 ## Conventions (mandatory)
