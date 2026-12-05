@@ -33,8 +33,16 @@ describe('Access rules (e2e)', () => {
       expect(idsOf((await aH.get(`${V1}/properties`).expect(200)).body)).toEqual([w.P2.id]);
       expect(idsOf((await aP.get(`${V1}/divisions`).expect(200)).body)).toEqual([w.D1.id]);
       expect(idsOf((await aH.get(`${V1}/divisions`).expect(200)).body)).toEqual([w.D1.id]);
-      expect(idsOf((await aP.get(`${V1}/departments`).expect(200)).body)).toEqual([w.dep1.id]);
-      expect(idsOf((await aH.get(`${V1}/departments`).expect(200)).body)).toEqual([w.dep2.id]);
+      // The department catalog is per organization: both Admins of org A read all of it,
+      // but only the properties of their scope are listed as using a department.
+      const catalogA = sorted(w.dep1.departmentId, w.dep2.departmentId, w.dep3.departmentId);
+      const ofP = (await aP.get(`${V1}/departments`).expect(200)).body;
+      expect(idsOf(ofP)).toEqual(catalogA);
+      const dep1Row = ofP.items.find((d: { id: string }) => d.id === w.dep1.departmentId);
+      expect(dep1Row.propertyIds).toEqual([w.P1.id]);
+      const dep3Row = ofP.items.find((d: { id: string }) => d.id === w.dep3.departmentId);
+      expect(dep3Row.propertyIds).toEqual([]);
+      expect(idsOf((await aH.get(`${V1}/departments`).expect(200)).body)).toEqual(catalogA);
       expect(idsOf((await aP.get(`${V1}/hubs`).expect(200)).body)).toEqual([]);
       expect(idsOf((await aH.get(`${V1}/hubs`).expect(200)).body)).toEqual([w.H1.id]);
       const page = (await aP.get(`${V1}/properties`).expect(200)).body;
@@ -45,19 +53,27 @@ describe('Access rules (e2e)', () => {
       const aP = w.callers.adminProperty;
       expect((await aP.get(`${V1}/properties?divisionId=${w.D2.id}`)).body.items).toEqual([]);
       expect((await aP.get(`${V1}/properties?organizationId=${w.orgB.id}`)).body.items).toEqual([]);
-      expect((await aP.get(`${V1}/departments?propertyId=${w.P3.id}`)).body.items).toEqual([]);
+      expect((await aP.get(`${V1}/departments?organizationId=${w.orgB.id}`)).body.items).toEqual(
+        [],
+      );
       expect((await aP.get(`${V1}/users?organizationId=${w.orgB.id}`)).body.items).toEqual([]);
       expect((await aP.get(`${V1}/users?propertyId=${w.P3.id}`)).body.items).toEqual([]);
-      expect((await aP.get(`${V1}/users?departmentId=${w.dep3.id}`)).body.items).toEqual([]);
+      expect((await aP.get(`${V1}/users?departmentId=${w.dep3.departmentId}`)).body.items).toEqual(
+        [],
+      );
     });
 
     it('users can be filtered by property and department', async () => {
       const sa = w.callers.superAdmin;
       const byProperty = (await sa.get(`${V1}/users?propertyId=${w.P1.id}`).expect(200)).body;
       expect(idsOf(byProperty)).toEqual(sorted(w.ids.user, w.userP1.id, w.adminInP1.id));
-      const byDepartment = (await sa.get(`${V1}/users?departmentId=${w.dep3.id}`).expect(200)).body;
+      const byDepartment = (
+        await sa.get(`${V1}/users?departmentId=${w.dep3.departmentId}`).expect(200)
+      ).body;
       expect(idsOf(byDepartment)).toEqual([w.userP3.id]);
-      const both = await sa.get(`${V1}/users?propertyId=${w.P1.id}&departmentId=${w.dep3.id}`);
+      const both = await sa.get(
+        `${V1}/users?propertyId=${w.P1.id}&departmentId=${w.dep3.departmentId}`,
+      );
       expect(both.body.items).toEqual([]);
     });
 
@@ -112,34 +128,41 @@ describe('Access rules (e2e)', () => {
       const base = { firstName: 'New', lastName: 'Hire', organizationId: w.orgA.id };
       const none = await aP
         .post(`${V1}/users`)
-        .send({ ...base, email: 'a@example.test' })
+        .send({ eid: 'NEW009', ...base, email: 'a@example.test' })
         .expect(422);
       expect(none.body.code).toBe('USER_MEMBERSHIP_INVALID');
       await aP
         .post(`${V1}/users`)
         .send({
+          eid: 'NEW010',
           ...base,
           email: 'b@example.test',
           globalRole: 'ADMIN',
-          memberships: [{ departmentId: w.dep1.id }],
+          memberships: [{ propertyDepartmentId: w.dep1.id }],
         })
         .expect(403);
       await aP
         .post(`${V1}/users`)
         .send({
+          eid: 'NEW011',
           ...base,
           email: 'c@example.test',
           organizationId: w.orgB.id,
-          memberships: [{ departmentId: w.depB.id }],
+          memberships: [{ propertyDepartmentId: w.depB.id }],
         })
         .expect(403);
       const outside = await aP
         .post(`${V1}/users`)
-        .send({ ...base, email: 'd@example.test', memberships: [{ departmentId: w.dep3.id }] })
+        .send({
+          eid: 'NEW012',
+          ...base,
+          email: 'd@example.test',
+          memberships: [{ propertyDepartmentId: w.dep3.id }],
+        })
         .expect(422);
       expect(outside.body).toMatchObject({
         code: 'USER_MEMBERSHIP_INVALID',
-        details: { departmentIds: [w.dep3.id] },
+        details: { propertyDepartmentIds: [w.dep3.id] },
       });
       // The failed request left no account behind (one transaction).
       expect(await t.prisma.user.count({ where: { email: 'd@example.test' } })).toBe(0);
@@ -147,15 +170,22 @@ describe('Access rules (e2e)', () => {
       const created = await aP
         .post(`${V1}/users`)
         .send({
+          eid: 'NEW013',
           ...base,
           email: 'e@example.test',
-          memberships: [{ departmentId: w.dep1.id, isPrimary: true }],
+          memberships: [{ propertyDepartmentId: w.dep1.id, isPrimary: true }],
         })
         .expect(201);
       await aP.get(`${V1}/users/${created.body.id}`).expect(200);
       const memberships = await aP.get(`${V1}/users/${created.body.id}/memberships`).expect(200);
       expect(memberships.body.items).toEqual([
-        { departmentId: w.dep1.id, propertyId: w.P1.id, isPrimary: true, position: null },
+        {
+          propertyDepartmentId: w.dep1.id,
+          departmentId: w.dep1.departmentId,
+          propertyId: w.P1.id,
+          isPrimary: true,
+          position: null,
+        },
       ]);
     });
 
@@ -173,59 +203,83 @@ describe('Access rules (e2e)', () => {
       await sa
         .put(`${V1}/users/${w.userP3.id}/memberships`)
         .send({
-          memberships: [{ departmentId: w.dep3.id, isPrimary: true }, { departmentId: w.dep1.id }],
+          memberships: [
+            { propertyDepartmentId: w.dep3.id, isPrimary: true },
+            { propertyDepartmentId: w.dep1.id },
+          ],
         })
         .expect(200);
 
       const seen = await aP.get(`${V1}/users/${w.userP3.id}/memberships`).expect(200);
-      expect(seen.body.items.map((m: { departmentId: string }) => m.departmentId)).toEqual([
-        w.dep1.id,
-      ]);
+      expect(
+        seen.body.items.map((m: { propertyDepartmentId: string }) => m.propertyDepartmentId),
+      ).toEqual([w.dep1.id]);
 
       // Making dep1 primary clears the hidden primary; dep3 itself is kept.
       await aP
         .put(`${V1}/users/${w.userP3.id}/memberships`)
-        .send({ memberships: [{ departmentId: w.dep1.id, isPrimary: true, position: 'Lead' }] })
+        .send({
+          memberships: [{ propertyDepartmentId: w.dep1.id, isPrimary: true, position: 'Lead' }],
+        })
         .expect(200);
       const full = await sa.get(`${V1}/users/${w.userP3.id}/memberships`).expect(200);
       expect(full.body.items).toEqual([
-        { departmentId: w.dep1.id, propertyId: w.P1.id, isPrimary: true, position: 'Lead' },
-        { departmentId: w.dep3.id, propertyId: w.P3.id, isPrimary: false, position: null },
+        {
+          propertyDepartmentId: w.dep1.id,
+          departmentId: w.dep1.departmentId,
+          propertyId: w.P1.id,
+          isPrimary: true,
+          position: 'Lead',
+        },
+        {
+          propertyDepartmentId: w.dep3.id,
+          departmentId: w.dep3.departmentId,
+          propertyId: w.P3.id,
+          isPrimary: false,
+          position: null,
+        },
       ]);
 
       // Removing the last in-scope membership moves the user out of the Admin's scope.
       await aP.put(`${V1}/users/${w.userP3.id}/memberships`).send({ memberships: [] }).expect(200);
       await aP.get(`${V1}/users/${w.userP3.id}`).expect(404);
       const rest = await sa.get(`${V1}/users/${w.userP3.id}/memberships`).expect(200);
-      expect(rest.body.items.map((m: { departmentId: string }) => m.departmentId)).toEqual([
-        w.dep3.id,
-      ]);
+      expect(
+        rest.body.items.map((m: { propertyDepartmentId: string }) => m.propertyDepartmentId),
+      ).toEqual([w.dep3.id]);
     });
 
     it('refuses unusable departments', async () => {
       const sa = w.callers.superAdmin;
       const put = (agent: typeof sa, departmentIds: string[]) =>
-        agent
-          .put(`${V1}/users/${w.userP1.id}/memberships`)
-          .send({ memberships: departmentIds.map((departmentId) => ({ departmentId })) });
+        agent.put(`${V1}/users/${w.userP1.id}/memberships`).send({
+          memberships: departmentIds.map((propertyDepartmentId) => ({ propertyDepartmentId })),
+        });
 
       const outside = await put(w.callers.adminProperty, [w.dep1.id, w.dep3.id]).expect(422);
-      expect(outside.body.details.departmentIds).toEqual([w.dep3.id]);
+      expect(outside.body.details.propertyDepartmentIds).toEqual([w.dep3.id]);
       const otherOrg = await put(sa, [w.depB.id]).expect(422);
       expect(otherOrg.body.code).toBe('USER_MEMBERSHIP_INVALID');
-      await sa.patch(`${V1}/departments/${w.dep2.id}`).send({ status: 'INACTIVE' }).expect(200);
+      await sa
+        .patch(`${V1}/departments/${w.dep2.departmentId}`)
+        .send({ status: 'INACTIVE' })
+        .expect(200);
       await put(sa, [w.dep1.id, w.dep2.id]).expect(422);
       const missing = await put(sa, ['00000000-0000-4000-8000-000000000000']).expect(422);
       expect(missing.body.code).toBe('USER_MEMBERSHIP_INVALID');
       const duplicate = await sa
         .put(`${V1}/users/${w.userP1.id}/memberships`)
-        .send({ memberships: [{ departmentId: w.dep1.id }, { departmentId: w.dep1.id }] })
+        .send({
+          memberships: [{ propertyDepartmentId: w.dep1.id }, { propertyDepartmentId: w.dep1.id }],
+        })
         .expect(400);
       expect(duplicate.body.code).toBe('VALIDATION_FAILED');
     });
 
     it('changes are audited once; repeating the same set records nothing', async () => {
-      const body = { memberships: [{ departmentId: w.dep1.id }, { departmentId: w.dep3.id }] };
+      const body = {
+        memberships: [{ propertyDepartmentId: w.dep1.id }, { propertyDepartmentId: w.dep3.id }],
+      };
       await w.callers.superAdmin
         .put(`${V1}/users/${w.userP1.id}/memberships`)
         .send(body)
@@ -241,12 +295,17 @@ describe('Access rules (e2e)', () => {
       expect(entries[0]?.after).toMatchObject({ added: [w.dep3.id], removed: [] });
     });
 
-    it('a department with members cannot be deleted', async () => {
-      const res = await w.callers.superAdmin.delete(`${V1}/departments/${w.dep1.id}`).expect(409);
+    it('a department with members cannot be removed from its property', async () => {
+      const res = await w.callers.adminProperty
+        .put(`${V1}/properties/${w.P1.id}/departments`)
+        .send({ departmentIds: [] })
+        .expect(409);
       expect(res.body).toMatchObject({
         code: 'ORG_UNIT_HAS_CHILDREN',
-        details: { children: { memberships: 3 } },
+        details: { children: { memberships: 3 }, departmentIds: [w.dep1.departmentId] },
       });
+      // The catalog department itself is in use by a property.
+      await w.callers.superAdmin.delete(`${V1}/departments/${w.dep1.departmentId}`).expect(409);
     });
   });
 

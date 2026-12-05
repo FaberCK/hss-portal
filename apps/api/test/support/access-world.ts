@@ -3,6 +3,8 @@ import { OrgFixtures } from './org-fixtures.js';
 
 /** Ids of one unit. */
 type Unit = { id: string };
+/** A department at a property: the assignment `id` and its catalog `departmentId`. */
+type DepartmentUnit = Unit & { departmentId: string; propertyId: string };
 
 /**
  * A small but complete world for authorization tests:
@@ -10,6 +12,8 @@ type Unit = { id: string };
  * ```
  * Organization A
  *   Division D1: property P1 (department dep1), property P2 (dep2)
+ *   (each depN is a catalog department assigned to its property; the unit is the
+ *   assignment, and `depN.departmentId` the catalog entry)
  *   Division D2: property P3 (dep3)
  *   HUB H1 = { P2 }
  * Organization B
@@ -31,10 +35,10 @@ export interface AccessWorld {
   P2: Unit;
   P3: Unit;
   PB: Unit;
-  dep1: Unit;
-  dep2: Unit;
-  dep3: Unit;
-  depB: Unit;
+  dep1: DepartmentUnit;
+  dep2: DepartmentUnit;
+  dep3: DepartmentUnit;
+  depB: DepartmentUnit;
   H1: Unit;
   callers: { superAdmin: Agent; adminProperty: Agent; adminHub: Agent; user: Agent };
   ids: { adminProperty: string; adminHub: string; user: string };
@@ -78,9 +82,15 @@ export async function buildAccessWorld(t: TestApp): Promise<AccessWorld> {
     .send({ propertyIds: [P2.id] })
     .expect(200);
 
-  const member = async (role: 'USER' | 'ADMIN', organizationId: string, departmentId: string) => {
+  const member = async (
+    role: 'USER' | 'ADMIN',
+    organizationId: string,
+    propertyDepartmentId: string,
+  ) => {
     const created = await createUser(t, { globalRole: role, organizationId });
-    await t.prisma.userDepartmentMembership.create({ data: { userId: created.id, departmentId } });
+    await t.prisma.userDepartmentMembership.create({
+      data: { userId: created.id, propertyDepartmentId },
+    });
     return created;
   };
   const adminProperty = await createUser(t, { globalRole: 'ADMIN', organizationId: orgA.id });

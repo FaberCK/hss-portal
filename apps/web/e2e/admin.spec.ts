@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { db, TEST_EMAIL_DOMAIN, TEST_PASSWORD, testCode } from './support/db';
+import { db, TEST_EMAIL_DOMAIN, TEST_PASSWORD, testCode, testEid } from './support/db';
 import {
   acceptInvitationFromMail,
   createActiveUser,
@@ -45,10 +45,19 @@ async function organizationName(page: Page): Promise<string> {
   return (await firstOrg.textContent()) ?? '';
 }
 
+/** The catalog department dialog: fills name and code and creates it. */
+async function addCatalogDepartment(page: Page, name: string, code: string): Promise<void> {
+  await page.getByRole('button', { name: t('en', 'admin.units.add.DEPARTMENT') }).click();
+  await fillUnitDialog(page, name, code);
+  await expect(page.getByRole('cell', { name: code, exact: true })).toBeVisible();
+}
+
 /**
- * Phase 6 acceptance (plan.md section 13): a Super Admin creates a structure, creates an
- * Admin with a scope; the Admin signs in, sees and edits only their scope and grants a
- * user access to `demo`; the user sees the module tile.
+ * Phase 6 and 6a acceptance (plan.md section 13): a Super Admin creates a structure and
+ * the organization's department catalog, and creates an Admin with a scope; the Admin
+ * signs in with their EID, assigns catalog departments to their property, creates a user
+ * with an EID, adds them to all departments of the property with one click and grants
+ * access to `demo`; the user sees the module tile.
  */
 test('Super Admin → Admin with a scope → user with demo access', async ({
   page,
@@ -63,16 +72,17 @@ test('Super Admin → Admin with a scope → user with demo access', async ({
     property: `Property ${run}`,
     otherProperty: `Other ${run}`,
     department: `Department ${run}`,
+    second: `Second ${run}`,
   };
 
-  // --- Super Admin builds a structure -------------------------------------------------
+  // --- Super Admin builds a structure and the department catalog ------------------------
   await signIn(page, superAdmin);
   await page.getByRole('link', { name: t('en', 'portal.nav.admin') }).click();
   await expect(page).toHaveURL('/admin/structure');
   await expect(page.getByRole('heading', { name: t('en', 'admin.structure.title') })).toBeVisible();
   const org = await organizationName(page);
 
-  const addIn = (level: 'DIVISION' | 'PROPERTY' | 'DEPARTMENT', parent: string) =>
+  const addIn = (level: 'DIVISION' | 'PROPERTY', parent: string) =>
     page.getByRole('button', { name: t('en', `admin.units.addIn.${level}`, { parent }) });
   await addIn('DIVISION', org).click();
   await fillUnitDialog(page, names.division, testCode('D'));
@@ -80,20 +90,17 @@ test('Super Admin → Admin with a scope → user with demo access', async ({
   await fillUnitDialog(page, names.property, testCode('P'));
   await addIn('PROPERTY', names.division).click();
   await fillUnitDialog(page, names.otherProperty, testCode('P'));
-  await addIn('DEPARTMENT', names.property).click();
-  await fillUnitDialog(page, names.department, testCode('DEP'));
-  await expect(page.getByText(names.department, { exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: t('en', 'admin.nav.departments') }).click();
+  await expect(page).toHaveURL('/admin/departments');
+  const code = testCode('DEP');
+  await addCatalogDepartment(page, names.department, code);
+  await addCatalogDepartment(page, names.second, testCode('DEP'));
 
   // A duplicate code is refused with a translated message.
-  await addIn('DEPARTMENT', names.property).click();
+  await page.getByRole('button', { name: t('en', 'admin.units.add.DEPARTMENT') }).click();
   const duplicate = page.getByRole('dialog');
   await duplicate.getByLabel(t('en', 'admin.units.fields.name'), { exact: true }).fill('Twin');
-  const code = testCode('DUP');
-  await duplicate.getByLabel(t('en', 'admin.units.fields.code'), { exact: true }).fill(code);
-  await duplicate.getByRole('button', { name: t('en', 'admin.common.actions.create') }).click();
-  await expect(duplicate).toBeHidden();
-  await addIn('DEPARTMENT', names.property).click();
-  await duplicate.getByLabel(t('en', 'admin.units.fields.name'), { exact: true }).fill('Twin 2');
   await duplicate.getByLabel(t('en', 'admin.units.fields.code'), { exact: true }).fill(code);
   await duplicate.getByRole('button', { name: t('en', 'admin.common.actions.create') }).click();
   await expect(duplicate.getByRole('alert')).toHaveText(t('en', 'errors.codes.ORG_CODE_TAKEN'));
@@ -101,18 +108,16 @@ test('Super Admin → Admin with a scope → user with demo access', async ({
 
   // --- Super Admin creates an Admin and gives them the property -------------------------
   const adminEmail = `admin-${run.toLowerCase()}@${TEST_EMAIL_DOMAIN}`;
-  const departmentLabel = `${names.division} › ${names.property} › ${names.department}`;
+  const adminEid = testEid();
   await page.getByRole('link', { name: t('en', 'admin.nav.users') }).click();
   await page.getByRole('link', { name: t('en', 'admin.users.add') }).click();
   await page.getByLabel(t('en', 'admin.users.form.email'), { exact: true }).fill(adminEmail);
+  await page.getByLabel(t('en', 'admin.users.form.eid'), { exact: true }).fill(adminEid);
   await page.getByLabel(t('en', 'admin.users.form.firstName'), { exact: true }).fill('Alex');
   await page.getByLabel(t('en', 'admin.users.form.lastName'), { exact: true }).fill('Admin');
   await page
     .getByLabel(t('en', 'admin.users.form.role'), { exact: true })
     .selectOption({ label: t('en', 'portal.roles.ADMIN') });
-  await page
-    .getByLabel(t('en', 'admin.users.form.department'), { exact: true })
-    .selectOption({ label: departmentLabel });
   await page.getByRole('button', { name: t('en', 'admin.users.form.create') }).click();
   await expect(page).toHaveURL(/\/admin\/users\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { name: 'Alex Admin' })).toBeVisible();
@@ -124,16 +129,29 @@ test('Super Admin → Admin with a scope → user with demo access', async ({
   await signOut(page);
   await acceptInvitationFromMail(request, adminEmail);
 
-  // --- The Admin sees and edits only their scope -----------------------------------------
+  // --- The Admin signs in with the EID and sees only their scope --------------------------
   await page.goto('/login');
-  await submitLogin(page, adminEmail, TEST_PASSWORD);
+  await submitLogin(page, adminEid.toLowerCase(), TEST_PASSWORD);
   await expect(page).toHaveURL('/');
   await page.goto('/admin/structure');
   await expect(page.getByText(names.property, { exact: true })).toBeVisible();
   await expect(page.getByText(names.otherProperty, { exact: true })).toHaveCount(0);
-  // No structure actions beyond the property's data and its departments.
   await expect(addIn('PROPERTY', names.division)).toHaveCount(0);
-  await expect(addIn('DEPARTMENT', names.property)).toBeVisible();
+
+  // The Admin assigns catalog departments to their property.
+  await page
+    .getByRole('button', {
+      name: t('en', 'admin.departments.assign.open', { name: names.property }),
+    })
+    .click();
+  const assign = page.getByRole('dialog');
+  await assign.getByLabel(t('en', 'admin.departments.assign.filter'), { exact: true }).fill(run);
+  await assign.getByLabel(new RegExp(`^${names.department} `)).check();
+  await assign.getByLabel(new RegExp(`^${names.second} `)).check();
+  await assign.getByRole('button', { name: t('en', 'admin.common.actions.save') }).click();
+  await expect(assign).toBeHidden();
+  await expect(page.getByText(names.department, { exact: true })).toBeVisible();
+  await expect(page.getByText(names.second, { exact: true })).toBeVisible();
 
   const renamed = `${names.property} (renamed)`;
   await page
@@ -148,12 +166,21 @@ test('Super Admin → Admin with a scope → user with demo access', async ({
   await expect(edit).toBeHidden();
   await expect(page.getByText(renamed, { exact: true })).toBeVisible();
 
-  // --- The Admin creates a user and grants demo access ------------------------------------
+  // The catalog is read-only for Admins.
+  await page.getByRole('link', { name: t('en', 'admin.nav.departments') }).click();
+  await expect(page.getByRole('cell', { name: code, exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: t('en', 'admin.units.add.DEPARTMENT') }),
+  ).toHaveCount(0);
+
+  // --- The Admin creates a user, adds all departments and grants demo access -------------
   const userEmail = `member-${run.toLowerCase()}@${TEST_EMAIL_DOMAIN}`;
+  const userEid = testEid();
   await page.getByRole('link', { name: t('en', 'admin.nav.users') }).click();
   await page.getByRole('link', { name: t('en', 'admin.users.add') }).click();
   await expect(page.getByLabel(t('en', 'admin.users.form.role'), { exact: true })).toHaveCount(0);
   await page.getByLabel(t('en', 'admin.users.form.email'), { exact: true }).fill(userEmail);
+  await page.getByLabel(t('en', 'admin.users.form.eid'), { exact: true }).fill(userEid);
   await page.getByLabel(t('en', 'admin.users.form.firstName'), { exact: true }).fill('Uma');
   await page.getByLabel(t('en', 'admin.users.form.lastName'), { exact: true }).fill('User');
   await page
@@ -161,6 +188,25 @@ test('Super Admin → Admin with a scope → user with demo access', async ({
     .selectOption({ label: `${names.division} › ${renamed} › ${names.department}` });
   await page.getByRole('button', { name: t('en', 'admin.users.form.create') }).click();
   await expect(page.getByRole('heading', { name: 'Uma User' })).toBeVisible();
+
+  const memberships = section(page, t('en', 'admin.users.memberships.title'));
+  await memberships
+    .getByLabel(t('en', 'admin.users.memberships.addAllLabel'), { exact: true })
+    .selectOption({ label: `${names.division} › ${renamed}` });
+  // The "add all" button names the count (an ICU plural, which `t` does not format).
+  await memberships
+    .getByRole('group', { name: t('en', 'admin.users.memberships.addLabel') })
+    .getByRole('button')
+    .filter({ hasText: /\b1\b/ })
+    .click();
+  await expect(
+    memberships.getByRole('cell', {
+      name: `${names.division} › ${renamed} › ${names.second}`,
+      exact: true,
+    }),
+  ).toBeVisible();
+  await memberships.getByRole('button', { name: t('en', 'admin.common.actions.save') }).click();
+  await expect(memberships.getByText(t('en', 'admin.common.saved'))).toBeVisible();
 
   const grants = section(page, t('en', 'admin.users.grants.title'));
   await grants
@@ -178,20 +224,20 @@ test('Super Admin → Admin with a scope → user with demo access', async ({
   ).toBeVisible();
   await expect(formError(page)).toHaveCount(0);
 
-  // The Admin's user list holds only users of their property.
+  // The Admin's user list holds only users of their property; EIDs are searchable.
   await page.getByRole('link', { name: t('en', 'admin.users.detail.back') }).click();
   const rows = page.getByRole('row');
   await expect(rows.filter({ hasText: userEmail })).toHaveCount(1);
-  await expect(rows.filter({ hasText: adminEmail })).toHaveCount(1);
-  await expect(rows).toHaveCount(3); // header + the two
+  await expect(rows.filter({ hasText: userEid })).toHaveCount(1);
+  await expect(rows).toHaveCount(2); // header + the user
   await signOut(page);
 
-  // --- The user sees the demo tile --------------------------------------------------------
+  // --- The user signs in with the EID and sees the demo tile ------------------------------
   await acceptInvitationFromMail(request, userEmail);
   const userContext = await browser.newContext({ locale: 'en-US' });
   const userPage = await userContext.newPage();
   await userPage.goto('/login');
-  await submitLogin(userPage, userEmail, TEST_PASSWORD);
+  await submitLogin(userPage, userEid, TEST_PASSWORD);
   const tile = userPage.getByRole('link', {
     name: t('en', 'portal.dashboard.open', { name: t('en', 'subsystems.demo.name') }),
   });
@@ -214,6 +260,11 @@ test('Super Admin → Admin with a scope → user with demo access', async ({
     page.getByRole('cell', { name: t('en', 'admin.audit.actions.user.subsystem_grants_replaced') }),
   ).toBeVisible();
   await expect(
+    page
+      .getByRole('cell', { name: t('en', 'admin.audit.actions.user.memberships_replaced') })
+      .first(),
+  ).toBeVisible();
+  await expect(
     page.getByRole('cell', { name: t('en', 'admin.audit.actions.user.created') }),
   ).toBeVisible();
 });
@@ -232,6 +283,7 @@ test('every admin screen is translated into Polish', async ({ page, request }) =
   await page.getByRole('link', { name: t('pl', 'portal.nav.admin') }).click();
   const screens = [
     ['structure', 'admin.structure.title'],
+    ['departments', 'admin.departments.title'],
     ['hubs', 'admin.hubs.title'],
     ['users', 'admin.users.title'],
     ['subsystems', 'admin.subsystems.title'],

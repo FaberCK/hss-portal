@@ -5,7 +5,8 @@
     "hubs": "HUB-y",
     "users": "Użytkownicy",
     "subsystems": "Moduły",
-    "audit": "Dziennik zdarzeń"
+    "audit": "Dziennik zdarzeń",
+    "departments": "Działy"
   },
   "noAccess": {
     "title": "Brak dostępu",
@@ -75,8 +76,7 @@
     },
     "addIn": {
       "DIVISION": "Dodaj dywizję do: {parent}",
-      "PROPERTY": "Dodaj obiekt do: {parent}",
-      "DEPARTMENT": "Dodaj dział do: {parent}"
+      "PROPERTY": "Dodaj obiekt do: {parent}"
     }
   },
   "structure": {
@@ -103,18 +103,20 @@
     "filters": {
       "label": "Filtruj użytkowników",
       "search": "Szukaj",
-      "searchPlaceholder": "Imię, nazwisko lub e-mail",
+      "searchPlaceholder": "Imię, nazwisko, e-mail lub EID",
       "status": "Status",
       "role": "Rola",
       "property": "Obiekt",
-      "department": "Dział"
+      "department": "Dział",
+      "missingEid": "Bez EID"
     },
     "columns": {
       "name": "Imię i nazwisko",
       "email": "E-mail",
       "role": "Rola",
       "status": "Status",
-      "lastLogin": "Ostatnie logowanie"
+      "lastLogin": "Ostatnie logowanie",
+      "eid": "EID"
     },
     "never": "Nigdy",
     "emptyTitle": "Nie znaleziono użytkowników",
@@ -141,17 +143,20 @@
       "departmentHint": "Gdzie pracuje użytkownik. Kolejne działy możesz dodać później.",
       "departmentRequired": "Wybierz dział w jednym z Twoich obiektów.",
       "create": "Utwórz i zaproś",
-      "noDepartment": "Bez działu"
+      "noDepartment": "Bez działu",
+      "eid": "EID",
+      "eidHint": "Identyfikator pracownika do logowania: od 5 do 10 liter, cyfr lub „-”."
     },
     "detail": {
       "back": "Wszyscy użytkownicy",
       "detailsTitle": "Konto",
-      "detailsDescription": "Imię i nazwisko, rola i preferencje. Adres e-mail jest loginem i nie można go zmienić.",
+      "detailsDescription": "EID, imię i nazwisko, rola i preferencje. Do logowania służą EID oraz adres e-mail.",
       "readOnly": "To konto może zmienić tylko Super Admin.",
       "self": "To Twoje konto. Swoje dane zmienisz w profilu.",
       "history": "Historia w dzienniku zdarzeń",
       "lastLogin": "Ostatnie logowanie: {date}",
-      "lockedUntil": "Zablokowane do {date}"
+      "lockedUntil": "Zablokowane do {date}",
+      "eidMissing": "To konto nie ma jeszcze EID. Ustaw je, aby zapisać zmiany; użytkownicy logują się przez EID lub e-mail."
     },
     "actions": {
       "title": "Działania na koncie",
@@ -173,10 +178,18 @@
       "primary": "Główny",
       "position": "Stanowisko",
       "add": "Dodaj dział",
-      "addLabel": "Dział do dodania",
+      "addLabel": "Dodaj działy",
       "empty": "Brak działów.",
       "primaryOf": "Dział główny: {name}",
-      "positionOf": "Stanowisko w: {name}"
+      "positionOf": "Stanowisko w: {name}",
+      "filterName": "Nazwa działu",
+      "filterProperty": "Obiekt",
+      "matching": "{count, plural, =0 {Brak pasujących działów} one {# pasujący dział} few {# pasujące działy} many {# pasujących działów} other {# pasującego działu}}",
+      "addAllLabel": "Wszystkie działy obiektu lub HUB-a",
+      "addAllNone": "Wybierz obiekt lub HUB",
+      "properties": "Obiekty",
+      "hubs": "HUB-y",
+      "addAll": "{count, plural, =0 {Dodaj wszystkie} one {Dodaj # dział} few {Dodaj wszystkie # działy} many {Dodaj wszystkie # działów} other {Dodaj wszystkie # działu}}"
     },
     "scopes": {
       "title": "Zakres Admina",
@@ -202,7 +215,12 @@
       "chooseUnit": "Wybierz jednostkę",
       "grantLabel": "{module}: {role}"
     },
-    "nameFormat": "{lastName} {firstName}"
+    "nameFormat": "{lastName} {firstName}",
+    "eidMissing": "Brak EID",
+    "emailChange": {
+      "title": "Adres e-mail",
+      "description": "Nowy adres trzeba potwierdzić linkiem wysłanym na ten adres. Użytkownik zostanie wtedy wylogowany ze wszystkich urządzeń."
+    }
   },
   "subsystems": {
     "title": "Moduły",
@@ -270,7 +288,8 @@
       "property": {
         "created": "Utworzono obiekt",
         "updated": "Zmieniono obiekt",
-        "deleted": "Usunięto obiekt"
+        "deleted": "Usunięto obiekt",
+        "departments_replaced": "Zmieniono działy obiektu"
       },
       "department": {
         "created": "Utworzono dział",
@@ -305,12 +324,32 @@
         "profile_updated": "Użytkownik zmienił swój profil",
         "memberships_replaced": "Zmieniono działy",
         "admin_scopes_replaced": "Zmieniono zakres Admina",
-        "subsystem_grants_replaced": "Zmieniono dostęp do modułów"
+        "subsystem_grants_replaced": "Zmieniono dostęp do modułów",
+        "email_change_requested": "Zażądano zmiany adresu e-mail",
+        "email_changed": "Zmieniono adres e-mail"
       },
       "subsystem": {
         "updated": "Przełączono moduł",
         "synced": "Zaktualizowano katalog modułu"
       }
+    }
+  },
+  "departments": {
+    "title": "Działy",
+    "description": "Jedna lista działów dla całej organizacji. Obiekty wybierają swoje działy na ekranie struktury.",
+    "descriptionAdmin": "Działy Twojej organizacji. Działy swoich obiektów wybierasz na ekranie struktury.",
+    "search": "Szukaj działów",
+    "properties": "Używany w",
+    "propertyCount": "{count, plural, =0 {Brak obiektów} one {# obiekt} few {# obiekty} many {# obiektów} other {# obiektu}}",
+    "deleteDescription": "Można usunąć tylko dział, którego nie używa żaden obiekt. Jego historia pozostaje w dzienniku zdarzeń.",
+    "assign": {
+      "title": "Działy obiektu {name}",
+      "description": "Wybierz działy tego obiektu z listy organizacji. Działów z pracownikami nie można usunąć.",
+      "filter": "Filtruj po nazwie lub kodzie",
+      "emptyCatalog": "Organizacja nie ma jeszcze działów. Dodaje je Super Admin na ekranie Działy.",
+      "members": "{count, plural, =0 {brak pracowników} one {# pracownik} few {# pracowników} many {# pracowników} other {# pracownika}}",
+      "open": "Wybierz działy obiektu {name}",
+      "button": "Działy"
     }
   }
 }

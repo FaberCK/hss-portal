@@ -39,6 +39,11 @@ export const ErrorCode = {
   ORG_UNIT_HAS_ACTIVE_CHILDREN: 'ORG_UNIT_HAS_ACTIVE_CHILDREN',
   /** A property assigned to a HUB does not exist, is deleted or belongs to another organization. */
   ORG_HUB_PROPERTY_INVALID: 'ORG_HUB_PROPERTY_INVALID',
+  /**
+   * Some departments of a property assignment request cannot be used: missing, deleted,
+   * of another organization, or inactive and not already assigned.
+   */
+  ORG_PROPERTY_DEPARTMENT_INVALID: 'ORG_PROPERTY_DEPARTMENT_INVALID',
 
   /**
    * E-mail or password is wrong, or the account cannot sign in with a password yet.
@@ -68,6 +73,12 @@ export const ErrorCode = {
 
   /** Another account already uses this e-mail. */
   USER_EMAIL_TAKEN: 'USER_EMAIL_TAKEN',
+  /** Another account already uses this EID (case-insensitive, across the portal). */
+  USER_EID_TAKEN: 'USER_EID_TAKEN',
+  /** The account has no EID yet (created before Phase 6a); it must be set when saving. */
+  USER_EID_REQUIRED: 'USER_EID_REQUIRED',
+  /** The requested new e-mail address is the current one. */
+  USER_EMAIL_UNCHANGED: 'USER_EMAIL_UNCHANGED',
   /** The operation is not possible in the user's current status (see `details.status`). */
   USER_INVALID_STATUS: 'USER_INVALID_STATUS',
   /** The operation would leave the portal without an active Super Admin. */

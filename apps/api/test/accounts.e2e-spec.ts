@@ -146,6 +146,7 @@ describe('Accounts (e2e)', () => {
         .http()
         .post(`${V1}/users`)
         .send({
+          eid: 'NEW001',
           email: 'New.Person@Example.test',
           firstName: 'Anna',
           lastName: 'Nowak',
@@ -183,6 +184,7 @@ describe('Accounts (e2e)', () => {
         .http()
         .post(`${V1}/users`)
         .send({
+          eid: 'NEW002',
           email: 'english@example.test',
           firstName: 'Ed',
           lastName: 'Smith',
@@ -200,7 +202,13 @@ describe('Accounts (e2e)', () => {
       const res = await t
         .http()
         .post(`${V1}/users`)
-        .send({ email: 'x@example.test', firstName: 'X', lastName: 'Y', organizationId: org.id })
+        .send({
+          eid: 'NEW003',
+          email: 'x@example.test',
+          firstName: 'X',
+          lastName: 'Y',
+          organizationId: org.id,
+        })
         .expect(201);
       const first = tokenFromMail(await mailOf('invitation', 'x@example.test'));
       await t.http().post(`${V1}/users/${res.body.id}/invite`).expect(202);
@@ -225,7 +233,13 @@ describe('Accounts (e2e)', () => {
       const res = await t
         .http()
         .post(`${V1}/users`)
-        .send({ email: 'z@example.test', firstName: 'Z', lastName: 'Z', organizationId: org.id })
+        .send({
+          eid: 'NEW004',
+          email: 'z@example.test',
+          firstName: 'Z',
+          lastName: 'Z',
+          organizationId: org.id,
+        })
         .expect(503);
       expect(res.body.code).toBe('SERVICE_UNAVAILABLE');
       const row = await t.prisma.user.findUniqueOrThrow({ where: { email: 'z@example.test' } });
@@ -238,6 +252,7 @@ describe('Accounts (e2e)', () => {
         .http()
         .post(`${V1}/users`)
         .send({
+          eid: 'NEW005',
           email: 'html@example.test',
           firstName: '<b>Eve</b>',
           lastName: 'X',
@@ -259,7 +274,13 @@ describe('Accounts (e2e)', () => {
       expect(res.body.code).toBe('FORBIDDEN');
       await agent
         .post(`${V1}/users`)
-        .send({ email: 'q@example.test', firstName: 'Q', lastName: 'Q', organizationId: org.id })
+        .send({
+          eid: 'NEW006',
+          email: 'q@example.test',
+          firstName: 'Q',
+          lastName: 'Q',
+          organizationId: org.id,
+        })
         .expect(403);
     });
 
@@ -269,13 +290,19 @@ describe('Accounts (e2e)', () => {
       const taken = await t
         .http()
         .post(`${V1}/users`)
-        .send({ email: existing.email, firstName: 'A', lastName: 'B', organizationId: org.id })
+        .send({
+          eid: 'NEW007',
+          email: existing.email,
+          firstName: 'A',
+          lastName: 'B',
+          organizationId: org.id,
+        })
         .expect(409);
       expect(taken.body.code).toBe('USER_EMAIL_TAKEN');
       const noOrg = await t
         .http()
         .post(`${V1}/users`)
-        .send({ email: 'free@example.test', firstName: 'A', lastName: 'B' })
+        .send({ eid: 'NEW008', email: 'free@example.test', firstName: 'A', lastName: 'B' })
         .expect(400);
       expect(noOrg.body.code).toBe('VALIDATION_FAILED');
     });
@@ -346,7 +373,7 @@ describe('Accounts (e2e)', () => {
     it('enable unlocks a locked account immediately', async () => {
       const user = await createUser(t);
       for (let i = 0; i < 5; i += 1) {
-        await t.anon().post(`${V1}/auth/login`).send({ email: user.email, password: 'nope-x' });
+        await t.anon().post(`${V1}/auth/login`).send({ login: user.email, password: 'nope-x' });
       }
       await t.http().post(`${V1}/users/${user.id}/enable`).expect(200);
       await signIn(t, user.email, user.password);

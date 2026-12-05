@@ -3,7 +3,13 @@ import { type Locale } from '@portal/shared';
 import { I18nService, type MessageParams } from '../../i18n/i18n.service.js';
 
 /** Templates the portal sends; each is a section `mail.<template>` in the catalogs. */
-export type MailTemplate = 'invitation' | 'passwordReset' | 'accountLocked' | 'passwordChanged';
+export type MailTemplate =
+  | 'invitation'
+  | 'passwordReset'
+  | 'accountLocked'
+  | 'passwordChanged'
+  | 'emailChange'
+  | 'emailChanged';
 
 /** A rendered e-mail, ready for a transport. */
 export interface OutgoingMail {

@@ -17,7 +17,7 @@ import { PrismaService, type PrismaTx } from '../../prisma/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AccountLinksService } from '../auth/account-links.service.js';
-import { loginFailureKey } from '../auth/auth.service.js';
+import { accountFailureKey } from '../auth/auth.service.js';
 import { SessionsService } from '../auth/sessions.service.js';
 import { lockActiveParent, pageArgs } from '../org/org-integrity.js';
 import { MembershipsService } from './memberships.service.js';
@@ -55,8 +55,8 @@ export class UsersService {
   ) {}
 
   /**
-   * Lists non-deleted users with filters and search (name or e-mail), restricted to the
-   * caller's scope.
+   * Lists non-deleted users with filters and search (name, e-mail or EID), restricted to
+   * the caller's scope.
    * @param query Parsed list query.
    * @param actor The signed-in caller.
    */
@@ -67,16 +67,19 @@ export class UsersService {
       status: query.status,
       globalRole: query.globalRole,
       organizationId: query.organizationId,
+      ...(query.missingEid === true ? { eid: null } : {}),
+      ...(query.missingEid === false ? { eid: { not: null } } : {}),
       // Membership filters are ANDed with the scope below, so an Admin asking for a
-      // property outside their scope simply gets an empty list.
+      // property outside their scope simply gets an empty list. `departmentId` is a
+      // catalog department: users working in it at any (or the given) property.
       ...(query.propertyId || query.departmentId
         ? {
             memberships: {
               some: {
-                department: {
+                propertyDepartment: {
                   deletedAt: null,
                   ...(query.propertyId ? { propertyId: query.propertyId } : {}),
-                  ...(query.departmentId ? { id: query.departmentId } : {}),
+                  ...(query.departmentId ? { departmentId: query.departmentId } : {}),
                 },
               },
             },
@@ -86,6 +89,7 @@ export class UsersService {
         ? {
             OR: [
               { email: { contains: query.search, mode: 'insensitive' } },
+              { eid: { contains: query.search, mode: 'insensitive' } },
               { firstName: { contains: query.search, mode: 'insensitive' } },
               { lastName: { contains: query.search, mode: 'insensitive' } },
             ],
@@ -97,8 +101,8 @@ export class UsersService {
     const primary: Prisma.UserOrderByWithRelationInput[] =
       query.sort === 'lastName'
         ? [{ lastName: query.order }, { firstName: query.order }]
-        : query.sort === 'lastLoginAt'
-          ? [{ lastLoginAt: { sort: query.order, nulls: 'last' } }]
+        : query.sort === 'lastLoginAt' || query.sort === 'eid'
+          ? [{ [query.sort]: { sort: query.order, nulls: 'last' } }]
           : [{ [query.sort]: query.order }];
     const orderBy = [...primary, { id: 'asc' as const }];
     const [rows, total] = await this.prisma.$transaction([
@@ -135,9 +139,11 @@ export class UsersService {
           email: input.email,
         });
       }
+      await assertEidFree(tx, input.eid);
       const row = await tx.user.create({
         data: {
           email: input.email,
+          eid: input.eid,
           firstName: input.firstName,
           lastName: input.lastName,
           phone: input.phone ?? null,
@@ -177,6 +183,18 @@ export class UsersService {
     let scopesChanged = false;
     const updated = await this.prisma.$transaction(async (tx) => {
       const before = await this.lockUser(tx, id);
+      // Accounts from before Phase 6a get their EID with the next save: it is a login name
+      // now, and the users list flags accounts without one.
+      if (before.eid === null && input.eid === undefined) {
+        throw new AppException(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          ErrorCode.USER_EID_REQUIRED,
+          'Set an EID for this account',
+        );
+      }
+      if (input.eid !== undefined && input.eid !== before.eid) {
+        await assertEidFree(tx, input.eid, id);
+      }
       const roleChanges = input.globalRole !== undefined && input.globalRole !== before.globalRole;
       if (roleChanges) {
         if (id === actor.id) {
@@ -278,7 +296,7 @@ export class UsersService {
       return after;
     });
     // Unlocking must also clear the failure window, or the next sign-in is refused again.
-    await this.rateLimiter.reset(loginFailureKey(result.email));
+    await this.rateLimiter.reset(accountFailureKey(result.id));
     return toUserDto(result);
   }
 
@@ -387,4 +405,21 @@ function invalidStatus(status: string): AppException {
   return conflict(ErrorCode.USER_INVALID_STATUS, `Not possible while the user is ${status}`, {
     status,
   });
+}
+
+/**
+ * Fails with `USER_EID_TAKEN` if another account, deleted ones included, uses the EID
+ * (like e-mail addresses: one login name always means one person in the audit log).
+ * The unique index backs this up against concurrent requests.
+ * @param tx Transaction client.
+ * @param eid Normalized (upper-case) EID.
+ * @param exceptId The account being updated.
+ */
+export async function assertEidFree(tx: PrismaTx, eid: string, exceptId?: string): Promise<void> {
+  const taken = await tx.user.count({
+    where: { eid, ...(exceptId ? { NOT: { id: exceptId } } : {}) },
+  });
+  if (taken > 0) {
+    throw conflict(ErrorCode.USER_EID_TAKEN, 'The EID is already used', { eid });
+  }
 }

@@ -3,6 +3,7 @@ import { RateLimiterService } from '../../common/rate-limit/rate-limiter.service
 import { AccountLinksService } from './account-links.service.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { EmailChangeService } from './email-change.service.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { MeController } from './me.controller.js';
 import { MeService } from './me.service.js';
@@ -22,6 +23,7 @@ import { TokenService } from './token.service.js';
     SessionsService,
     AccountLinksService,
     AuthService,
+    EmailChangeService,
     MeService,
     RateLimiterService,
     JwtAuthGuard,
@@ -31,6 +33,7 @@ import { TokenService } from './token.service.js';
     PasswordService,
     SessionsService,
     AccountLinksService,
+    EmailChangeService,
     RateLimiterService,
     JwtAuthGuard,
   ],

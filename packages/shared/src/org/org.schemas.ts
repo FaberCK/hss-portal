@@ -112,15 +112,29 @@ export const updatePropertySchema = z.object({
   status: unitStatusSchema.optional(),
 });
 
-/** Body of `POST /departments`. */
+/**
+ * Body of `POST /departments`: a department of the organization's catalog (Phase 6a).
+ * It becomes a unit people work in when it is assigned to a property.
+ */
 export const createDepartmentSchema = z.object({
-  propertyId: idSchema,
+  organizationId: idSchema,
   name: unitNameSchema,
   code: unitCodeSchema,
 });
 
 /** Body of `PATCH /departments/:id`. */
 export const updateDepartmentSchema = updateDivisionSchema;
+
+/**
+ * Body of `PUT /properties/:id/departments`: the complete new set of catalog departments
+ * assigned to the property (Phase 6a).
+ */
+export const replacePropertyDepartmentsSchema = z.object({
+  departmentIds: z
+    .array(idSchema)
+    .max(500)
+    .refine((ids) => new Set(ids).size === ids.length, 'department ids must be unique'),
+});
 
 /** Body of `POST /hubs`. */
 export const createHubSchema = z.object({
@@ -167,9 +181,10 @@ export const listPropertiesQuerySchema = unitListQuerySchema.extend({
   divisionId: idSchema.optional(),
   hubId: idSchema.optional(),
 });
-/** Query of `GET /departments`. */
+/** Query of `GET /departments` (the catalog). */
 export const listDepartmentsQuerySchema = unitListQuerySchema.extend({
   organizationId: idSchema.optional(),
+  /** Only departments assigned to this property. */
   propertyId: idSchema.optional(),
 });
 /** Query of `GET /hubs`. */
@@ -208,11 +223,31 @@ export const propertySchema = unitBaseSchema.extend({
   address: z.string().nullable(),
 });
 
-/** A department as returned by the API. */
+/** A catalog department as returned by the API. */
 export const departmentSchema = unitBaseSchema.extend({
   organizationId: idSchema,
-  propertyId: idSchema,
+  /** Properties the department is assigned to (for Admins: only their own). */
+  propertyIds: z.array(idSchema),
 });
+
+/**
+ * A department at a property (Phase 6a): the unit users are members of and the
+ * `DEPARTMENT` level of grants. `id` is the assignment id; name, code and status come
+ * from the catalog department `departmentId`.
+ */
+export const propertyDepartmentSchema = z.object({
+  id: idSchema,
+  propertyId: idSchema,
+  departmentId: idSchema,
+  name: z.string(),
+  code: z.string(),
+  status: unitStatusSchema,
+  /** Number of users with a membership here (an assignment with members cannot be removed). */
+  memberCount: z.number().int(),
+});
+
+/** Response of `GET`/`PUT /properties/:id/departments`. */
+export const propertyDepartmentListSchema = z.object({ items: z.array(propertyDepartmentSchema) });
 
 /** A HUB as returned by the API. */
 export const hubSchema = unitBaseSchema.extend({
@@ -228,8 +263,12 @@ const treeNodeBaseSchema = z.object({
   status: unitStatusSchema,
 });
 
-/** A department node of `GET /org/tree`. */
-export const departmentNodeSchema = treeNodeBaseSchema;
+/**
+ * A department node of `GET /org/tree`: a catalog department at the parent property.
+ * `id` is the assignment id (used by memberships and grants), `departmentId` the
+ * catalog entry; name, code and status come from the catalog.
+ */
+export const departmentNodeSchema = treeNodeBaseSchema.extend({ departmentId: idSchema });
 /** A property node of `GET /org/tree`. */
 export const propertyNodeSchema = treeNodeBaseSchema.extend({
   departments: z.array(departmentNodeSchema),
@@ -254,8 +293,14 @@ export type Organization = z.infer<typeof organizationSchema>;
 export type Division = z.infer<typeof divisionSchema>;
 /** Property response. */
 export type Property = z.infer<typeof propertySchema>;
-/** Department response. */
+/** Catalog department response. */
 export type Department = z.infer<typeof departmentSchema>;
+/** Department at a property. */
+export type PropertyDepartment = z.infer<typeof propertyDepartmentSchema>;
+/** Response of `GET`/`PUT /properties/:id/departments`. */
+export type PropertyDepartmentList = z.infer<typeof propertyDepartmentListSchema>;
+/** Body of `PUT /properties/:id/departments`. */
+export type ReplacePropertyDepartmentsInput = z.infer<typeof replacePropertyDepartmentsSchema>;
 /** HUB response. */
 export type Hub = z.infer<typeof hubSchema>;
 /** Response of `GET /org/tree`. */

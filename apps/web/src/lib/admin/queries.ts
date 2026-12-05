@@ -22,6 +22,10 @@ export const adminKeys = {
   all: ['admin'] as const,
   tree: ['admin', 'tree'] as const,
   hubs: ['admin', 'hubs'] as const,
+  /** The department catalog (optionally searched). */
+  departments: (search: string) => ['admin', 'departments', search] as const,
+  /** Catalog and assigned departments of one property. */
+  propertyDepartments: (id: string) => ['admin', 'property-departments', id] as const,
   subsystems: ['admin', 'subsystems'] as const,
   /** Roles and permissions of one subsystem. */
   subsystemCatalog: (key: string) => ['admin', 'subsystems', key] as const,
@@ -81,8 +85,14 @@ export function useSubsystemCatalog(key: string | undefined) {
 export function useUsers(query: Partial<ListUsersQuery>) {
   return useQuery({
     queryKey: adminKeys.users(query),
-    queryFn: (): Promise<Paginated<User>> =>
-      unwrap(api.GET('/api/v1/users', { params: { query } })),
+    queryFn: (): Promise<Paginated<User>> => {
+      // Booleans travel as "true"/"false" in the query string.
+      const { missingEid, ...rest } = query;
+      const params = {
+        query: { ...rest, ...(missingEid === undefined ? {} : { missingEid: String(missingEid) }) },
+      };
+      return unwrap(api.GET('/api/v1/users', { params }));
+    },
     placeholderData: (previous) => previous,
   });
 }

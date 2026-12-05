@@ -35,7 +35,7 @@ export function LoginForm({ returnTo, reason }: LoginFormProps) {
   const errorMessage = useErrorMessage();
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { login: '', password: '' },
   });
   const login = useMutation({
     mutationFn: (body: LoginInput) => unwrap(api.POST('/api/v1/auth/login', { body })),
@@ -63,12 +63,14 @@ export function LoginForm({ returnTo, reason }: LoginFormProps) {
         onSubmit={(event) => void form.handleSubmit((values) => login.mutate(values))(event)}
       >
         <FormField
-          label={t('email')}
-          type="email"
+          label={t('login')}
+          hint={t('loginHint')}
           autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
           autoFocus
-          error={errors.email}
-          {...form.register('email')}
+          error={errors.login}
+          {...form.register('login')}
         />
         <FormField
           label={t('password')}

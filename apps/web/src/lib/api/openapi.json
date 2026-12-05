@@ -622,6 +622,72 @@
         ]
       }
     },
+    "/api/v1/auth/confirm-email-change": {
+      "post": {
+        "description": "Changes the address and signs the user out everywhere. Errors: AUTH_LINK_INVALID (400), USER_EMAIL_TAKEN (409).",
+        "operationId": "AuthController_confirmEmailChange_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmEmailChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "VALIDATION_FAILED or BAD_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business-rule conflict (see the endpoint description for codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm an e-mail address change",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/change-password": {
       "post": {
         "description": "Signs out other devices. Errors: AUTH_CURRENT_PASSWORD_INVALID (400), AUTH_PASSWORD_TOO_WEAK (422).",
@@ -700,6 +766,94 @@
         "summary": "Change the own password",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/me/email-change": {
+      "post": {
+        "description": "Sends a confirmation link to the new address. Errors: AUTH_CURRENT_PASSWORD_INVALID (400), USER_EMAIL_UNCHANGED (422), USER_EMAIL_TAKEN (409), SERVICE_UNAVAILABLE (503, mail).",
+        "operationId": "MeController_requestEmailChange_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestOwnEmailChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailChangeRequestedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED or BAD_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business-rule conflict (see the endpoint description for codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A referenced unit cannot be used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Request a change of the own e-mail address",
+        "tags": [
+          "me"
         ]
       }
     },
@@ -1902,6 +2056,181 @@
         ]
       }
     },
+    "/api/v1/properties/{id}/departments": {
+      "get": {
+        "operationId": "PropertiesController_listDepartments_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropertyDepartmentListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED or BAD_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (missing or deleted)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List the departments of a property",
+        "tags": [
+          "properties"
+        ]
+      },
+      "put": {
+        "description": "Errors: ORG_PROPERTY_DEPARTMENT_INVALID (422), ORG_UNIT_HAS_CHILDREN (409, members in a department being removed), ORG_PARENT_INACTIVE (409, adding to an inactive property).",
+        "operationId": "PropertiesController_replaceDepartments_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplacePropertyDepartmentsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropertyDepartmentListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED or BAD_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (missing or deleted)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business-rule conflict (see the endpoint description for codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A referenced unit cannot be used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace the departments of a property",
+        "tags": [
+          "properties"
+        ]
+      }
+    },
     "/api/v1/properties": {
       "get": {
         "operationId": "PropertiesController_list_v1",
@@ -2515,7 +2844,7 @@
             }
           }
         },
-        "summary": "List departments",
+        "summary": "List catalog departments",
         "tags": [
           "departments"
         ]
@@ -2596,7 +2925,7 @@
             }
           }
         },
-        "summary": "Create a department",
+        "summary": "Create a catalog department",
         "tags": [
           "departments"
         ]
@@ -2669,7 +2998,7 @@
             }
           }
         },
-        "summary": "Get a department",
+        "summary": "Get a catalog department",
         "tags": [
           "departments"
         ]
@@ -2761,12 +3090,13 @@
             }
           }
         },
-        "summary": "Update a department",
+        "summary": "Update a catalog department",
         "tags": [
           "departments"
         ]
       },
       "delete": {
+        "description": "Conflict: ORG_UNIT_HAS_CHILDREN while a property uses it.",
         "operationId": "DepartmentsController_remove_v1",
         "parameters": [
           {
@@ -2823,9 +3153,19 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Business-rule conflict (see the endpoint description for codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
           }
         },
-        "summary": "Delete a department (soft)",
+        "summary": "Delete a catalog department (soft)",
         "tags": [
           "departments"
         ]
@@ -3434,6 +3774,115 @@
         ]
       }
     },
+    "/api/v1/users/{id}/email-change": {
+      "post": {
+        "description": "Sends a confirmation link to the new address; the user keeps the old one until it is opened. Errors: USER_EMAIL_UNCHANGED (422), USER_EMAIL_TAKEN (409), SERVICE_UNAVAILABLE (503, mail).",
+        "operationId": "UsersController_requestEmailChange_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestEmailChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailChangeRequestedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED or BAD_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (missing or deleted)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business-rule conflict (see the endpoint description for codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A referenced unit cannot be used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Request a change of a user's e-mail address",
+        "tags": [
+          "users"
+        ]
+      }
+    },
     "/api/v1/users": {
       "get": {
         "description": "Admins see users of their properties.",
@@ -3542,6 +3991,14 @@
             }
           },
           {
+            "name": "missingEid",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sort",
             "required": false,
             "in": "query",
@@ -3551,6 +4008,7 @@
               "enum": [
                 "lastName",
                 "email",
+                "eid",
                 "createdAt",
                 "lastLoginAt"
               ]
@@ -5427,6 +5885,7 @@
               "ORG_UNIT_HAS_CHILDREN",
               "ORG_UNIT_HAS_ACTIVE_CHILDREN",
               "ORG_HUB_PROPERTY_INVALID",
+              "ORG_PROPERTY_DEPARTMENT_INVALID",
               "AUTH_INVALID_CREDENTIALS",
               "AUTH_ACCOUNT_LOCKED",
               "AUTH_ACCOUNT_DISABLED",
@@ -5439,6 +5898,9 @@
               "AUTH_PASSWORD_CHANGE_REQUIRED",
               "CSRF_HEADER_MISSING",
               "USER_EMAIL_TAKEN",
+              "USER_EID_TAKEN",
+              "USER_EID_REQUIRED",
+              "USER_EMAIL_UNCHANGED",
               "USER_INVALID_STATUS",
               "USER_LAST_SUPER_ADMIN",
               "USER_SELF_MODIFICATION",
@@ -5581,8 +6043,9 @@
       "LoginDto": {
         "type": "object",
         "properties": {
-          "email": {
+          "login": {
             "type": "string",
+            "minLength": 1,
             "maxLength": 254
           },
           "password": {
@@ -5592,7 +6055,7 @@
           }
         },
         "required": [
-          "email",
+          "login",
           "password"
         ]
       },
@@ -5605,6 +6068,10 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
           "email": {
+            "type": "string"
+          },
+          "eid": {
+            "nullable": true,
             "type": "string"
           },
           "firstName": {
@@ -5666,6 +6133,7 @@
         "required": [
           "id",
           "email",
+          "eid",
           "firstName",
           "lastName",
           "phone",
@@ -5711,6 +6179,20 @@
           "password"
         ]
       },
+      "ConfirmEmailChangeDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
       "ChangePasswordDto": {
         "type": "object",
         "properties": {
@@ -5728,6 +6210,41 @@
         "required": [
           "currentPassword",
           "newPassword"
+        ]
+      },
+      "RequestOwnEmailChangeDto": {
+        "type": "object",
+        "properties": {
+          "newEmail": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "newEmail",
+          "currentPassword"
+        ]
+      },
+      "EmailChangeRequestedDto": {
+        "type": "object",
+        "properties": {
+          "pendingEmail": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "pendingEmail",
+          "expiresAt"
         ]
       },
       "MeAccessDto": {
@@ -6331,6 +6848,82 @@
           }
         }
       },
+      "PropertyDepartmentListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "propertyId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "departmentId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "INACTIVE"
+                  ]
+                },
+                "memberCount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "propertyId",
+                "departmentId",
+                "name",
+                "code",
+                "status",
+                "memberCount"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "ReplacePropertyDepartmentsDto": {
+        "type": "object",
+        "properties": {
+          "departmentIds": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "departmentIds"
+        ]
+      },
       "PropertyPageDto": {
         "type": "object",
         "properties": {
@@ -6577,10 +7170,13 @@
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                 },
-                "propertyId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                "propertyIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
                 }
               },
               "required": [
@@ -6591,7 +7187,7 @@
                 "createdAt",
                 "updatedAt",
                 "organizationId",
-                "propertyId"
+                "propertyIds"
               ],
               "additionalProperties": false
             }
@@ -6655,10 +7251,13 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
-          "propertyId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          "propertyIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
           }
         },
         "required": [
@@ -6669,13 +7268,13 @@
           "createdAt",
           "updatedAt",
           "organizationId",
-          "propertyId"
+          "propertyIds"
         ]
       },
       "CreateDepartmentDto": {
         "type": "object",
         "properties": {
-          "propertyId": {
+          "organizationId": {
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -6693,7 +7292,7 @@
           }
         },
         "required": [
-          "propertyId",
+          "organizationId",
           "name",
           "code"
         ]
@@ -7043,13 +7642,19 @@
                                       "ACTIVE",
                                       "INACTIVE"
                                     ]
+                                  },
+                                  "departmentId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                                   }
                                 },
                                 "required": [
                                   "id",
                                   "name",
                                   "code",
-                                  "status"
+                                  "status",
+                                  "departmentId"
                                 ],
                                 "additionalProperties": false
                               }
@@ -7135,6 +7740,18 @@
           "organizations"
         ]
       },
+      "RequestEmailChangeDto": {
+        "type": "object",
+        "properties": {
+          "newEmail": {
+            "type": "string",
+            "maxLength": 254
+          }
+        },
+        "required": [
+          "newEmail"
+        ]
+      },
       "UserPageDto": {
         "type": "object",
         "properties": {
@@ -7149,6 +7766,10 @@
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                 },
                 "email": {
+                  "type": "string"
+                },
+                "eid": {
+                  "nullable": true,
                   "type": "string"
                 },
                 "firstName": {
@@ -7225,6 +7846,7 @@
               "required": [
                 "id",
                 "email",
+                "eid",
                 "firstName",
                 "lastName",
                 "phone",
@@ -7274,6 +7896,10 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
           "email": {
+            "type": "string"
+          },
+          "eid": {
+            "nullable": true,
             "type": "string"
           },
           "firstName": {
@@ -7350,6 +7976,7 @@
         "required": [
           "id",
           "email",
+          "eid",
           "firstName",
           "lastName",
           "phone",
@@ -7371,6 +7998,12 @@
           "email": {
             "type": "string",
             "maxLength": 254
+          },
+          "eid": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 10,
+            "pattern": "^[A-Z0-9-]+$"
           },
           "firstName": {
             "type": "string",
@@ -7423,7 +8056,7 @@
             "items": {
               "type": "object",
               "properties": {
-                "departmentId": {
+                "propertyDepartmentId": {
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -7439,13 +8072,14 @@
                 }
               },
               "required": [
-                "departmentId"
+                "propertyDepartmentId"
               ]
             }
           }
         },
         "required": [
           "email",
+          "eid",
           "firstName",
           "lastName"
         ]
@@ -7453,6 +8087,12 @@
       "UpdateUserDto": {
         "type": "object",
         "properties": {
+          "eid": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 10,
+            "pattern": "^[A-Z0-9-]+$"
+          },
           "firstName": {
             "type": "string",
             "minLength": 1,
@@ -7501,6 +8141,11 @@
             "items": {
               "type": "object",
               "properties": {
+                "propertyDepartmentId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
                 "departmentId": {
                   "type": "string",
                   "format": "uuid",
@@ -7520,6 +8165,7 @@
                 }
               },
               "required": [
+                "propertyDepartmentId",
                 "departmentId",
                 "propertyId",
                 "isPrimary",
@@ -7542,7 +8188,7 @@
             "items": {
               "type": "object",
               "properties": {
-                "departmentId": {
+                "propertyDepartmentId": {
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -7558,7 +8204,7 @@
                 }
               },
               "required": [
-                "departmentId"
+                "propertyDepartmentId"
               ]
             }
           }

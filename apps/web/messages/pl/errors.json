@@ -38,7 +38,11 @@
     "ADMIN_SCOPE_INVALID": "Niektórych zakresów nie można przypisać.",
     "SUBSYSTEM_DISABLED": "Ten moduł jest obecnie wyłączony.",
     "SUBSYSTEM_PERMISSION_DENIED": "Nie masz dostępu do tej funkcji modułu.",
-    "GRANT_INVALID": "Niektórych uprawnień nie można nadać."
+    "GRANT_INVALID": "Niektórych uprawnień nie można nadać.",
+    "ORG_PROPERTY_DEPARTMENT_INVALID": "Niektórych działów nie można dodać do tego obiektu (nieaktywne, usunięte lub z innej organizacji).",
+    "USER_EID_TAKEN": "Ten EID jest już używany przez inne konto.",
+    "USER_EID_REQUIRED": "Przed zapisaniem ustaw EID dla tego konta.",
+    "USER_EMAIL_UNCHANGED": "To już jest adres e-mail tego konta."
   },
   "passwordWeakness": {
     "TOO_SHORT": "Musi mieć co najmniej {min} znaków.",

@@ -20,6 +20,7 @@ import {
 } from '@nestjs/swagger';
 import {
   type AdminScopeList,
+  type EmailChangeRequested,
   type GrantList,
   type MembershipList,
   type Paginated,
@@ -29,6 +30,7 @@ import { CurrentUser, ManagedScope, Roles } from '../../common/auth/auth.decorat
 import { type AuthenticatedUser } from '../../common/auth/authenticated-user.js';
 import { ApiErrors } from '../../common/swagger/api-errors.decorator.js';
 import { IdParamDto } from '../org/org.dto.js';
+import { EmailChangeService } from '../auth/email-change.service.js';
 import { GrantsService } from '../subsystems/grants.service.js';
 import { GrantListDto, ReplaceGrantsDto } from '../subsystems/subsystems.dto.js';
 import { AdminScopesService } from './admin-scopes.service.js';
@@ -36,10 +38,12 @@ import { MembershipsService } from './memberships.service.js';
 import {
   AdminScopeListDto,
   CreateUserDto,
+  EmailChangeRequestedDto,
   ListUsersQueryDto,
   MembershipListDto,
   ReplaceAdminScopesDto,
   ReplaceMembershipsDto,
+  RequestEmailChangeDto,
   UpdateUserDto,
   UserDto,
   UserPageDto,
@@ -62,7 +66,27 @@ export class UsersController {
     private readonly memberships: MembershipsService,
     private readonly adminScopes: AdminScopesService,
     private readonly grants: GrantsService,
+    private readonly emailChange: EmailChangeService,
   ) {}
+
+  /** Requests a new e-mail address for a user; it applies once the link sent there is opened. */
+  @Post(':id/email-change')
+  @ManagedScope('USER', 'param:id')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: "Request a change of a user's e-mail address",
+    description:
+      'Sends a confirmation link to the new address; the user keeps the old one until it is opened. Errors: USER_EMAIL_UNCHANGED (422), USER_EMAIL_TAKEN (409), SERVICE_UNAVAILABLE (503, mail).',
+  })
+  @ApiAcceptedResponse({ type: EmailChangeRequestedDto })
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT, HttpStatus.UNPROCESSABLE_ENTITY)
+  requestEmailChange(
+    @Param() { id }: IdParamDto,
+    @Body() body: RequestEmailChangeDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): Promise<EmailChangeRequested> {
+    return this.emailChange.requestFor(id, body.newEmail, actor);
+  }
 
   /** Lists users (Admins: users of their properties). */
   @Get()

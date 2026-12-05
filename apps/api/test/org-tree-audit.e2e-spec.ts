@@ -52,6 +52,7 @@ describe('Org tree and audit (e2e)', () => {
                     departments: [
                       {
                         id: department.id,
+                        departmentId: department.departmentId,
                         code: department.code,
                         name: department.name,
                         status: 'ACTIVE',
@@ -80,11 +81,16 @@ describe('Org tree and audit (e2e)', () => {
       const second = await fx.chain();
       await t
         .http()
-        .patch(`${V1}/departments/${first.department.id}`)
+        .patch(`${V1}/departments/${first.department.departmentId}`)
         .send({ status: 'INACTIVE' })
         .expect(200);
-      const gone = await fx.department(first.property.id);
-      await t.http().delete(`${V1}/departments/${gone.id}`).expect(204);
+      // A department removed from the property disappears from the tree.
+      await fx.department(first.property.id);
+      await t
+        .http()
+        .put(`${V1}/properties/${first.property.id}/departments`)
+        .send({ departmentIds: [first.department.departmentId] })
+        .expect(200);
 
       const res = await t
         .http()

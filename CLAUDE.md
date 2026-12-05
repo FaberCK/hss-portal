@@ -19,10 +19,10 @@ plan.md, add to its Decision log, commit (Conventional Commits), report.
   `/s/[subsystem]`, OpenAPI client, silent refresh, Playwright acceptance tests) – done.
 - Phase 6 (admin panel `/admin`: structure, HUBs, users + departments/scopes/grants,
   modules, audit log; `GET /audit-logs` with Admin own-scope filter) – done.
-- Next: Phase 6a (change requests 2026-12-05: department catalog per organization +
+- Phase 6a (change requests 2026-12-05: department catalog per organization +
   `property_departments`, user EID as login name, e-mail change with confirmation, membership
-  picker filters + "add all departments"), then
-  Phase 7 (hardening and VPS deployment). plan.md §15 Q12 records the decisions.
+  picker filters + "add all departments") – done. plan.md §15 Q12 records the decisions.
+- Next: Phase 7 (hardening and VPS deployment).
 - plan.md §15 answered (2026-12-02): HUB = property group; one org in UI; ADMIN cannot create
   structure or grant ADMIN; department membership optional; SUPER_ADMIN sees subsystem data
   only via grants; invitation-only accounts; no MFA/SSO in Module 0; `en` default + `pl`.
@@ -73,7 +73,7 @@ apps/api/            NestJS 12 (ESM) + Fastify. src/main.ts, app.module.ts (glob
 apps/web/            Next.js 16 App Router (webpack bundler). messages/<locale>/<ns>.json, src/i18n/
                      (request config, settings, message loading, locale/timezone cookie actions),
                      src/proxy.ts (redirect to /login), src/app ((public) auth pages, (portal) shell, profile,
-                     dashboard, s/[subsystem], admin/*), src/components (ui/ primitives, auth/, portal/,
+                     dashboard, s/[subsystem], admin/*, confirm-email), src/components (ui/ primitives, auth/, portal/,
                      admin/), src/lib (api/ client + generated openapi.json/schema.d.ts, session queries,
                      error messages, admin/ queries + permissions + unit helpers),
                      src/types/next-intl.d.ts (type-safe keys), src/subsystems/ (WEB_SUBSYSTEMS, demo/, README).
@@ -181,6 +181,17 @@ docker-compose*.yml  base + dev override + prod override.
   ADMIN role) must call `access.invalidate()` after the transaction commits.
 - Users in an Admin's scope = users with a membership in a department of a managed
   property; Admins write only USER accounts and never change roles.
+- **Departments (Phase 6a)**: `departments` is the organization's catalog (Super Admin
+  writes, Admins of the org read); `property_departments` = a Department at a Property
+  (soft-deleted, no own status; re-assigning restores the same id). Memberships
+  (`propertyDepartmentId`), `DEPARTMENT` grants/grant targets and tree nodes use the
+  assignment id; `departmentId` in the API always means the catalog row.
+  `PUT /properties/:id/departments` replaces assignments (blocked with members, removes
+  grants, invalidates the access cache). `ScopeGuard` field rules apply to PATCH only.
+- **Login** is `{ login, password }` (EID or e-mail; `@` decides). EIDs are upper-cased,
+  5–10 chars, unique incl. deleted accounts; legacy accounts without one get
+  `USER_EID_REQUIRED` on PATCH. E-mail changes go through `EmailChangeService`
+  (`email_change_tokens`, link `/confirm-email#token=`, sessions revoked on confirm).
 - Cookies `access_token` (JWT) and `refresh_token` (opaque, path `/api/v1/auth`); details in
   the plan.md Decision log. Rate limits via `RateLimiterService` (Redis, keys `rl:*`).
 - Mail: a new template = a section in `apps/api/src/i18n/<locale>/mail.json` for every
@@ -190,7 +201,10 @@ docker-compose*.yml  base + dev override + prod override.
   mail; `failing` simulates outages), `tokenFromMail`. `t.anon()` already sends the CSRF header.
   `GET /audit-logs` is scoped by `access.auditLogWhere(scope, actorId)`.
   `buildAccessWorld(t)` (`test/support/access-world.ts`) builds two organizations, a
-  property-scoped and a HUB-scoped Admin, and users with memberships. New tables must be
+  property-scoped and a HUB-scoped Admin, and users with memberships; its `dep1`… are
+  assignments (`id`) with their catalog `departmentId`. `OrgFixtures`: `catalogDepartment`,
+  `assign`, and `department(propertyId)` (catalog row + assignment). `createUser` sets an
+  EID (`eid: null` = legacy account). New tables must be
   added to the `TRUNCATE` in `resetState`. New endpoints: add rows to
   `test/access-matrix.e2e-spec.ts` and the route list in `platform.e2e-spec.ts`.
 
@@ -217,10 +231,11 @@ form.handleSubmit(...)(e)}`. States: `PageSkeleton`, `StateMessage`, `LoadError`
   assert texts from the real catalogs (`e2e/support/messages.ts`). A global setup warms
   every page (add new pages to `e2e/support/global-setup.ts`): first compiles push Fast
   Refresh to all tabs and break parallel tests. Units created by tests use `testCode()`
-  (`E2E...`) and are soft-deleted in teardown.
+  (`E2E...`) and are soft-deleted in teardown; accounts get `testEid()` (EIDs of deleted
+  accounts stay taken). `t()` in e2e fills `{name}` only, not ICU plurals.
 - Admin panel (Phase 6): `src/lib/admin/` (`adminKeys` – every mutation invalidates
   `adminKeys.all` + `sessionKeys.access`; `useAdminPermissions()` for visibility only;
-  `indexTree`/`unitLabel`; `unit-api.ts`). PATCH sends dirty fields only; memberships,
+  `indexTree`/`unitLabel`/`catalogDepartments`; `unit-api.ts`). PATCH sends dirty fields only; memberships,
   Admin scopes and grants are whole-list PUTs. Editors seeded from a query are keyed by
   the entity id (not `dataUpdatedAt`, which would reset them after saving). Destructive
   actions use `ConfirmDialog`. Audit labels: `admin.audit.actions.<entity>.<verb>` – add

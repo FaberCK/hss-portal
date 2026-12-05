@@ -123,14 +123,24 @@ async function seed(prisma: PrismaClient): Promise<void> {
       });
       propertyIds.set(property.code, savedProperty.id);
       for (const department of property.departments) {
-        await prisma.department.upsert({
-          where: { propertyId_code: { propertyId: savedProperty.id, code: department.code } },
+        // Departments come from the organization's catalog (Phase 6a); the same code at
+        // two properties is one catalog department assigned twice.
+        const catalog = await prisma.department.upsert({
+          where: {
+            organizationId_code: { organizationId: organization.id, code: department.code },
+          },
+          update: {},
+          create: { organizationId: organization.id, code: department.code, name: department.name },
+        });
+        await prisma.propertyDepartment.upsert({
+          where: {
+            propertyId_departmentId: { propertyId: savedProperty.id, departmentId: catalog.id },
+          },
           update: {},
           create: {
             organizationId: organization.id,
             propertyId: savedProperty.id,
-            code: department.code,
-            name: department.name,
+            departmentId: catalog.id,
           },
         });
       }
@@ -172,6 +182,7 @@ async function main(): Promise<void> {
     const superAdmin = await ensureSuperAdmin(prisma, {
       email: process.env.SEED_SUPERADMIN_EMAIL,
       password: process.env.SEED_SUPERADMIN_PASSWORD,
+      eid: process.env.SEED_SUPERADMIN_EID,
     });
     console.log(`Super Admin seed: ${superAdmin}`);
     await seed(prisma);

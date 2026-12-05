@@ -98,6 +98,7 @@ export class OrganizationsService {
         assertNoActiveChildren({
           divisions: await tx.division.count({ where: active }),
           hubs: await tx.hub.count({ where: active }),
+          departments: await tx.department.count({ where: active }),
         });
       }
 
@@ -113,7 +114,7 @@ export class OrganizationsService {
     });
   }
 
-  /** Soft-deletes an organization without divisions or HUBs. */
+  /** Soft-deletes an organization without divisions, HUBs, catalog departments or users. */
   async remove(id: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await lockExistingUnit(tx, 'organizations', id, 'Organization');
@@ -121,6 +122,7 @@ export class OrganizationsService {
       assertNoChildren({
         divisions: await tx.division.count({ where: live }),
         hubs: await tx.hub.count({ where: live }),
+        departments: await tx.department.count({ where: live }),
         // Users belong to an organization too; deleting it would orphan their accounts.
         users: await tx.user.count({ where: live }),
       });

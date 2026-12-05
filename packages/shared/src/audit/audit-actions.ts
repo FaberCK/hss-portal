@@ -12,6 +12,7 @@ export const AuditAction = {
   PROPERTY_CREATED: 'property.created',
   PROPERTY_UPDATED: 'property.updated',
   PROPERTY_DELETED: 'property.deleted',
+  PROPERTY_DEPARTMENTS_REPLACED: 'property.departments_replaced',
   DEPARTMENT_CREATED: 'department.created',
   DEPARTMENT_UPDATED: 'department.updated',
   DEPARTMENT_DELETED: 'department.deleted',
@@ -40,6 +41,8 @@ export const AuditAction = {
   USER_MEMBERSHIPS_REPLACED: 'user.memberships_replaced',
   USER_ADMIN_SCOPES_REPLACED: 'user.admin_scopes_replaced',
   USER_SUBSYSTEM_GRANTS_REPLACED: 'user.subsystem_grants_replaced',
+  USER_EMAIL_CHANGE_REQUESTED: 'user.email_change_requested',
+  USER_EMAIL_CHANGED: 'user.email_changed',
   SUBSYSTEM_UPDATED: 'subsystem.updated',
   SUBSYSTEM_SYNCED: 'subsystem.synced',
 } as const;

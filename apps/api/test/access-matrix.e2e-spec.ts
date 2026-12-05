@@ -156,7 +156,7 @@ const CASES: Case[] = [
     expected: [409, 403, 403, 403],
   },
 
-  // Departments: Super Admin; Admins in their properties.
+  // Department catalog (Phase 6a): Super Admin writes; Admins read their organization's.
   {
     name: 'list departments',
     method: 'get',
@@ -164,52 +164,83 @@ const CASES: Case[] = [
     expected: [200, 200, 200, 403],
   },
   {
-    name: 'get dep1',
+    name: 'get catalog department of own organization',
     method: 'get',
-    request: (w) => ({ path: `/departments/${w.dep1.id}` }),
-    expected: [200, 200, 404, 403],
+    request: (w) => ({ path: `/departments/${w.dep3.departmentId}` }),
+    expected: [200, 200, 200, 403],
   },
   {
-    name: 'get dep2',
+    name: 'get catalog department of another organization',
     method: 'get',
-    request: (w) => ({ path: `/departments/${w.dep2.id}` }),
-    expected: [200, 404, 200, 403],
-  },
-  {
-    name: 'get department of another organization',
-    method: 'get',
-    request: (w) => ({ path: `/departments/${w.depB.id}` }),
+    request: (w) => ({ path: `/departments/${w.depB.departmentId}` }),
     expected: [200, 404, 404, 403],
   },
   {
-    name: 'create department in P1',
+    name: 'create catalog department',
     method: 'post',
     request: (w) => ({
       path: '/departments',
-      body: { propertyId: w.P1.id, code: code('DEP'), name: 'X' },
+      body: { organizationId: w.orgA.id, code: code('DEP'), name: 'X' },
     }),
-    expected: [201, 201, 422, 403],
+    expected: [201, 403, 403, 403],
   },
   {
-    name: 'create department in another organization',
-    method: 'post',
-    request: (w) => ({
-      path: '/departments',
-      body: { propertyId: w.PB.id, code: code('DEP'), name: 'X' },
-    }),
-    expected: [201, 422, 422, 403],
-  },
-  {
-    name: 'update dep2',
+    name: 'update catalog department',
     method: 'patch',
-    request: (w) => ({ path: `/departments/${w.dep2.id}`, body: { name: 'Department two' } }),
+    request: (w) => ({
+      path: `/departments/${w.dep2.departmentId}`,
+      body: { name: 'Department two' },
+    }),
+    expected: [200, 403, 403, 403],
+  },
+  {
+    name: 'delete an unused catalog department',
+    method: 'delete',
+    request: async (w) => ({
+      path: `/departments/${(await w.fx.catalogDepartment(w.orgA.id)).id}`,
+    }),
+    expected: [204, 403, 403, 403],
+  },
+  {
+    name: 'delete a catalog department used by a property',
+    method: 'delete',
+    request: (w) => ({ path: `/departments/${w.dep3.departmentId}` }),
+    expected: [409, 403, 403, 403],
+  },
+
+  // Departments of a property: Super Admin; Admins for their own properties.
+  {
+    name: 'list departments of P1',
+    method: 'get',
+    request: (w) => ({ path: `/properties/${w.P1.id}/departments` }),
+    expected: [200, 200, 404, 403],
+  },
+  {
+    name: 'list departments of P2',
+    method: 'get',
+    request: (w) => ({ path: `/properties/${w.P2.id}/departments` }),
     expected: [200, 404, 200, 403],
   },
   {
-    name: 'delete an empty department in P1',
-    method: 'delete',
-    request: async (w) => ({ path: `/departments/${(await w.fx.department(w.P1.id)).id}` }),
-    expected: [204, 204, 404, 403],
+    name: 'assign a department to P1',
+    method: 'put',
+    request: async (w) => {
+      const extra = await w.fx.catalogDepartment(w.orgA.id);
+      return {
+        path: `/properties/${w.P1.id}/departments`,
+        body: { departmentIds: [w.dep1.departmentId, extra.id] },
+      };
+    },
+    expected: [200, 200, 404, 403],
+  },
+  {
+    name: 'replace departments of P3 (outside both scopes)',
+    method: 'put',
+    request: (w) => ({
+      path: `/properties/${w.P3.id}/departments`,
+      body: { departmentIds: [w.dep3.departmentId] },
+    }),
+    expected: [200, 404, 404, 403],
   },
 
   // HUBs: Super Admin writes; Admins read the HUBs assigned to them.
@@ -316,6 +347,24 @@ const CASES: Case[] = [
     name: 'reset password of an Admin who works in P1',
     method: 'post',
     request: (w) => ({ path: `/users/${w.adminInP1.id}/reset-password` }),
+    expected: [202, 404, 404, 403],
+  },
+  {
+    name: 'change e-mail of user of P1',
+    method: 'post',
+    request: (w) => ({
+      path: `/users/${w.userP1.id}/email-change`,
+      body: { newEmail: 'moved-p1@example.test' },
+    }),
+    expected: [202, 202, 404, 403],
+  },
+  {
+    name: 'change e-mail of an Admin who works in P1',
+    method: 'post',
+    request: (w) => ({
+      path: `/users/${w.adminInP1.id}/email-change`,
+      body: { newEmail: 'moved-admin@example.test' },
+    }),
     expected: [202, 404, 404, 403],
   },
   {

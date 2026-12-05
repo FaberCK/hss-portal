@@ -32,5 +32,18 @@
     "intro": "Hasło do Twojego konta zostało zmienione {when}. Pozostałe urządzenia zostały wylogowane.",
     "action": "Zresetuj hasło",
     "ignore": "Jeśli to nie Ty, natychmiast zresetuj hasło i poinformuj administratora."
+  },
+  "emailChange": {
+    "subject": "Potwierdź nowy adres e-mail w serwisie {portalName}",
+    "intro": "Zgłoszono zmianę adresu e-mail Twojego konta w serwisie {portalName} na ten adres.",
+    "detail": "Do czasu potwierdzenia konto zachowuje dotychczasowy adres. Po zmianie zaloguj się ponownie na wszystkich urządzeniach.",
+    "action": "Potwierdź nowy adres",
+    "expiry": "Link jest ważny przez {hours, plural, one {# godzinę} few {# godziny} many {# godzin} other {# godziny}} i można go użyć jeden raz.",
+    "ignore": "Jeśli nie spodziewasz się tej wiadomości, zignoruj ją; nic się nie zmieni."
+  },
+  "emailChanged": {
+    "subject": "Adres e-mail Twojego konta w serwisie {portalName} został zmieniony",
+    "intro": "{when} adres e-mail Twojego konta został zmieniony na {newEmail}. Wylogowano Cię na wszystkich urządzeniach.",
+    "ignore": "Jeśli to nie Ty, natychmiast skontaktuj się z administratorem."
   }
 }

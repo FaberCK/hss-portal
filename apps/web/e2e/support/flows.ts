@@ -25,17 +25,17 @@ export async function createActiveUser(
 /**
  * Fills and submits the login form on the current page (which must be the login page).
  * @param page Browser page.
- * @param email Account e-mail.
+ * @param login Account e-mail or EID.
  * @param password Password to try.
  * @param locale Language the page is shown in.
  */
 export async function submitLogin(
   page: Page,
-  email: string,
+  login: string,
   password: string,
   locale: TestLocale = 'en',
 ): Promise<void> {
-  await page.getByLabel(t(locale, 'auth.login.email'), { exact: true }).fill(email);
+  await page.getByLabel(t(locale, 'auth.login.login'), { exact: true }).fill(login);
   await page.getByLabel(t(locale, 'auth.login.password'), { exact: true }).fill(password);
   await page.getByRole('button', { name: t(locale, 'auth.login.submit'), exact: true }).click();
 }

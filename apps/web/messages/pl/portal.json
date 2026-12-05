@@ -38,7 +38,8 @@
       "firstName": "Imię",
       "lastName": "Nazwisko",
       "phone": "Telefon",
-      "saved": "Dane zostały zapisane."
+      "saved": "Dane zostały zapisane.",
+      "eid": "EID"
     },
     "preferences": {
       "title": "Język i strefa czasowa",
@@ -68,10 +69,21 @@
       "revoke": "Wyloguj",
       "revokeAll": "Wyloguj wszędzie",
       "revoked": "Urządzenie zostało wylogowane."
+    },
+    "emailChange": {
+      "title": "Adres e-mail",
+      "description": "Wyślemy link na nowy adres. Zmiana nastąpi po jego otwarciu, a Ty zostaniesz wylogowany ze wszystkich urządzeń."
     }
   },
   "forcedPasswordChange": {
     "title": "Zmień hasło",
     "description": "Administrator poprosił o ustawienie nowego hasła przed rozpoczęciem korzystania z portalu."
+  },
+  "emailChange": {
+    "newEmail": "Nowy adres e-mail",
+    "current": "Obecny adres: {email}",
+    "currentPassword": "Obecne hasło",
+    "submit": "Wyślij link potwierdzający",
+    "sent": "Link potwierdzający wysłano na adres {email}. Jest ważny do {expires}. Adres nie zmieni się, dopóki link nie zostanie otwarty."
   }
 }

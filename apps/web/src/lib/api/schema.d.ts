@@ -195,6 +195,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/confirm-email-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an e-mail address change
+         * @description Changes the address and signs the user out everywhere. Errors: AUTH_LINK_INVALID (400), USER_EMAIL_TAKEN (409).
+         */
+        post: operations["AuthController_confirmEmailChange_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/change-password": {
         parameters: {
             query?: never;
@@ -209,6 +229,26 @@ export interface paths {
          * @description Signs out other devices. Errors: AUTH_CURRENT_PASSWORD_INVALID (400), AUTH_PASSWORD_TOO_WEAK (422).
          */
         post: operations["AuthController_changePassword_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/email-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a change of the own e-mail address
+         * @description Sends a confirmation link to the new address. Errors: AUTH_CURRENT_PASSWORD_INVALID (400), USER_EMAIL_UNCHANGED (422), USER_EMAIL_TAKEN (409), SERVICE_UNAVAILABLE (503, mail).
+         */
+        post: operations["MeController_requestEmailChange_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -382,6 +422,27 @@ export interface paths {
         patch: operations["DivisionsController_update_v1"];
         trace?: never;
     };
+    "/api/v1/properties/{id}/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the departments of a property */
+        get: operations["PropertiesController_listDepartments_v1"];
+        /**
+         * Replace the departments of a property
+         * @description Errors: ORG_PROPERTY_DEPARTMENT_INVALID (422), ORG_UNIT_HAS_CHILDREN (409, members in a department being removed), ORG_PARENT_INACTIVE (409, adding to an inactive property).
+         */
+        put: operations["PropertiesController_replaceDepartments_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/properties": {
         parameters: {
             query?: never;
@@ -435,11 +496,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List departments */
+        /** List catalog departments */
         get: operations["DepartmentsController_list_v1"];
         put?: never;
         /**
-         * Create a department
+         * Create a catalog department
          * @description Errors: ORG_PARENT_NOT_FOUND (422), ORG_PARENT_INACTIVE, ORG_CODE_TAKEN (409).
          */
         post: operations["DepartmentsController_create_v1"];
@@ -456,16 +517,19 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a department */
+        /** Get a catalog department */
         get: operations["DepartmentsController_get_v1"];
         put?: never;
         post?: never;
-        /** Delete a department (soft) */
+        /**
+         * Delete a catalog department (soft)
+         * @description Conflict: ORG_UNIT_HAS_CHILDREN while a property uses it.
+         */
         delete: operations["DepartmentsController_remove_v1"];
         options?: never;
         head?: never;
         /**
-         * Update a department
+         * Update a catalog department
          * @description Conflicts: ORG_CODE_TAKEN, ORG_PARENT_INACTIVE (activation).
          */
         patch: operations["DepartmentsController_update_v1"];
@@ -551,6 +615,26 @@ export interface paths {
         get: operations["OrgTreeController_getTree_v1"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/email-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a change of a user's e-mail address
+         * @description Sends a confirmation link to the new address; the user keeps the old one until it is opened. Errors: USER_EMAIL_UNCHANGED (422), USER_EMAIL_TAKEN (409), SERVICE_UNAVAILABLE (503, mail).
+         */
+        post: operations["UsersController_requestEmailChange_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -890,7 +974,7 @@ export interface components {
     schemas: {
         ApiErrorDto: {
             /** @enum {string} */
-            code: "VALIDATION_FAILED" | "BAD_REQUEST" | "NOT_FOUND" | "AUTH_REQUIRED" | "FORBIDDEN" | "CONFLICT" | "PAYLOAD_TOO_LARGE" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "ORG_CODE_TAKEN" | "ORG_PARENT_NOT_FOUND" | "ORG_PARENT_INACTIVE" | "ORG_UNIT_HAS_CHILDREN" | "ORG_UNIT_HAS_ACTIVE_CHILDREN" | "ORG_HUB_PROPERTY_INVALID" | "AUTH_INVALID_CREDENTIALS" | "AUTH_ACCOUNT_LOCKED" | "AUTH_ACCOUNT_DISABLED" | "AUTH_TOKEN_EXPIRED" | "AUTH_REFRESH_INVALID" | "AUTH_REFRESH_REUSED" | "AUTH_LINK_INVALID" | "AUTH_PASSWORD_TOO_WEAK" | "AUTH_CURRENT_PASSWORD_INVALID" | "AUTH_PASSWORD_CHANGE_REQUIRED" | "CSRF_HEADER_MISSING" | "USER_EMAIL_TAKEN" | "USER_INVALID_STATUS" | "USER_LAST_SUPER_ADMIN" | "USER_SELF_MODIFICATION" | "USER_NOT_ADMIN" | "USER_MEMBERSHIP_INVALID" | "ADMIN_SCOPE_INVALID" | "SUBSYSTEM_DISABLED" | "SUBSYSTEM_PERMISSION_DENIED" | "GRANT_INVALID";
+            code: "VALIDATION_FAILED" | "BAD_REQUEST" | "NOT_FOUND" | "AUTH_REQUIRED" | "FORBIDDEN" | "CONFLICT" | "PAYLOAD_TOO_LARGE" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "ORG_CODE_TAKEN" | "ORG_PARENT_NOT_FOUND" | "ORG_PARENT_INACTIVE" | "ORG_UNIT_HAS_CHILDREN" | "ORG_UNIT_HAS_ACTIVE_CHILDREN" | "ORG_HUB_PROPERTY_INVALID" | "ORG_PROPERTY_DEPARTMENT_INVALID" | "AUTH_INVALID_CREDENTIALS" | "AUTH_ACCOUNT_LOCKED" | "AUTH_ACCOUNT_DISABLED" | "AUTH_TOKEN_EXPIRED" | "AUTH_REFRESH_INVALID" | "AUTH_REFRESH_REUSED" | "AUTH_LINK_INVALID" | "AUTH_PASSWORD_TOO_WEAK" | "AUTH_CURRENT_PASSWORD_INVALID" | "AUTH_PASSWORD_CHANGE_REQUIRED" | "CSRF_HEADER_MISSING" | "USER_EMAIL_TAKEN" | "USER_EID_TAKEN" | "USER_EID_REQUIRED" | "USER_EMAIL_UNCHANGED" | "USER_INVALID_STATUS" | "USER_LAST_SUPER_ADMIN" | "USER_SELF_MODIFICATION" | "USER_NOT_ADMIN" | "USER_MEMBERSHIP_INVALID" | "ADMIN_SCOPE_INVALID" | "SUBSYSTEM_DISABLED" | "SUBSYSTEM_PERMISSION_DENIED" | "GRANT_INVALID";
             message: string;
             details?: {
                 [key: string]: unknown;
@@ -924,13 +1008,14 @@ export interface components {
             pageSize: number;
         };
         LoginDto: {
-            email: string;
+            login: string;
             password: string;
         };
         MeDto: {
             /** Format: uuid */
             id: string;
             email: string;
+            eid: string | null;
             firstName: string;
             lastName: string;
             phone: string | null;
@@ -955,9 +1040,21 @@ export interface components {
             token: string;
             password: string;
         };
+        ConfirmEmailChangeDto: {
+            token: string;
+        };
         ChangePasswordDto: {
             currentPassword: string;
             newPassword: string;
+        };
+        RequestOwnEmailChangeDto: {
+            newEmail: string;
+            currentPassword: string;
+        };
+        EmailChangeRequestedDto: {
+            pendingEmail: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         MeAccessDto: {
             /** @enum {string} */
@@ -1103,6 +1200,24 @@ export interface components {
             /** @enum {string} */
             status?: "ACTIVE" | "INACTIVE";
         };
+        PropertyDepartmentListDto: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                propertyId: string;
+                /** Format: uuid */
+                departmentId: string;
+                name: string;
+                code: string;
+                /** @enum {string} */
+                status: "ACTIVE" | "INACTIVE";
+                memberCount: number;
+            }[];
+        };
+        ReplacePropertyDepartmentsDto: {
+            departmentIds: string[];
+        };
         PropertyPageDto: {
             items: {
                 /** Format: uuid */
@@ -1170,8 +1285,7 @@ export interface components {
                 updatedAt: string;
                 /** Format: uuid */
                 organizationId: string;
-                /** Format: uuid */
-                propertyId: string;
+                propertyIds: string[];
             }[];
             total: number;
             page: number;
@@ -1190,12 +1304,11 @@ export interface components {
             updatedAt: string;
             /** Format: uuid */
             organizationId: string;
-            /** Format: uuid */
-            propertyId: string;
+            propertyIds: string[];
         };
         CreateDepartmentDto: {
             /** Format: uuid */
-            propertyId: string;
+            organizationId: string;
             name: string;
             code: string;
         };
@@ -1288,6 +1401,8 @@ export interface components {
                             code: string;
                             /** @enum {string} */
                             status: "ACTIVE" | "INACTIVE";
+                            /** Format: uuid */
+                            departmentId: string;
                         }[];
                     }[];
                 }[];
@@ -1302,11 +1417,15 @@ export interface components {
                 }[];
             }[];
         };
+        RequestEmailChangeDto: {
+            newEmail: string;
+        };
         UserPageDto: {
             items: {
                 /** Format: uuid */
                 id: string;
                 email: string;
+                eid: string | null;
                 firstName: string;
                 lastName: string;
                 phone: string | null;
@@ -1337,6 +1456,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             email: string;
+            eid: string | null;
             firstName: string;
             lastName: string;
             phone: string | null;
@@ -1361,6 +1481,7 @@ export interface components {
         };
         CreateUserDto: {
             email: string;
+            eid: string;
             firstName: string;
             lastName: string;
             phone?: string | null;
@@ -1376,13 +1497,14 @@ export interface components {
             timezone?: string | null;
             memberships?: {
                 /** Format: uuid */
-                departmentId: string;
+                propertyDepartmentId: string;
                 /** @default false */
                 isPrimary: boolean;
                 position?: string | null;
             }[];
         };
         UpdateUserDto: {
+            eid?: string;
             firstName?: string;
             lastName?: string;
             phone?: string | null;
@@ -1395,6 +1517,8 @@ export interface components {
         MembershipListDto: {
             items: {
                 /** Format: uuid */
+                propertyDepartmentId: string;
+                /** Format: uuid */
                 departmentId: string;
                 /** Format: uuid */
                 propertyId: string;
@@ -1405,7 +1529,7 @@ export interface components {
         ReplaceMembershipsDto: {
             memberships: {
                 /** Format: uuid */
-                departmentId: string;
+                propertyDepartmentId: string;
                 /** @default false */
                 isPrimary: boolean;
                 position?: string | null;
@@ -2005,6 +2129,63 @@ export interface operations {
             };
         };
     };
+    AuthController_confirmEmailChange_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmEmailChangeDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED or BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description Error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description Business-rule conflict (see the endpoint description for codes) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description Error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     AuthController_changePassword_v1: {
         parameters: {
             query?: never;
@@ -2062,6 +2243,74 @@ export interface operations {
             };
             /** @description Error */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    MeController_requestEmailChange_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestOwnEmailChangeDto"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailChangeRequestedDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED or BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description AUTH_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description Error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description Business-rule conflict (see the endpoint description for codes) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description A referenced unit cannot be used */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2930,6 +3179,142 @@ export interface operations {
             };
         };
     };
+    PropertiesController_listDepartments_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropertyDepartmentListDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED or BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description AUTH_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description Error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND (missing or deleted) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    PropertiesController_replaceDepartments_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplacePropertyDepartmentsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropertyDepartmentListDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED or BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description AUTH_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description Error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND (missing or deleted) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description Business-rule conflict (see the endpoint description for codes) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description A referenced unit cannot be used */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     PropertiesController_list_v1: {
         parameters: {
             query?: {
@@ -3478,6 +3863,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
+            /** @description Business-rule conflict (see the endpoint description for codes) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
         };
     };
     DepartmentsController_update_v1: {
@@ -3972,6 +4366,85 @@ export interface operations {
             };
         };
     };
+    UsersController_requestEmailChange_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestEmailChangeDto"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailChangeRequestedDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED or BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description AUTH_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description Error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND (missing or deleted) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description Business-rule conflict (see the endpoint description for codes) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description A referenced unit cannot be used */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     UsersController_list_v1: {
         parameters: {
             query?: {
@@ -3984,7 +4457,8 @@ export interface operations {
                 organizationId?: string;
                 propertyId?: string;
                 departmentId?: string;
-                sort?: "lastName" | "email" | "createdAt" | "lastLoginAt";
+                missingEid?: string;
+                sort?: "lastName" | "email" | "eid" | "createdAt" | "lastLoginAt";
             };
             header?: never;
             path?: never;

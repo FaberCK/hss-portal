@@ -5,6 +5,10 @@
 import {
   adminScopeListSchema,
   changePasswordSchema,
+  confirmEmailChangeSchema,
+  emailChangeRequestedSchema,
+  requestEmailChangeSchema,
+  requestOwnEmailChangeSchema,
   membershipListResponseSchema,
   replaceAdminScopesSchema,
   replaceMembershipsSchema,
@@ -31,6 +35,14 @@ export class ForgotPasswordDto extends createZodDto(forgotPasswordSchema) {}
 export class SetPasswordWithTokenDto extends createZodDto(setPasswordWithTokenSchema) {}
 /** Body of `POST /auth/change-password`. */
 export class ChangePasswordDto extends createZodDto(changePasswordSchema) {}
+/** Body of `POST /auth/confirm-email-change`. */
+export class ConfirmEmailChangeDto extends createZodDto(confirmEmailChangeSchema) {}
+/** Body of `POST /me/email-change`. */
+export class RequestOwnEmailChangeDto extends createZodDto(requestOwnEmailChangeSchema) {}
+/** Body of `POST /users/:id/email-change`. */
+export class RequestEmailChangeDto extends createZodDto(requestEmailChangeSchema) {}
+/** Response of an e-mail change request. */
+export class EmailChangeRequestedDto extends createZodDto(emailChangeRequestedSchema, 'output') {}
 
 /** The signed-in user's profile. */
 export class MeDto extends createZodDto(meSchema, 'output') {}

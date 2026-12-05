@@ -46,19 +46,21 @@ describe('Org integrity rules (e2e)', () => {
     });
 
     it('property, department and HUB codes are unique within their parent', async () => {
-      const { organization, division, property } = await fx.chain();
+      const { organization, division } = await fx.chain();
       await fx.property(division.id, { code: 'F1' });
       await t
         .http()
         .post(`${V1}/properties`)
         .send({ divisionId: division.id, code: 'F1', name: 'x' })
         .expect(409);
-      await fx.department(property.id, { code: 'D1' });
+      await fx.catalogDepartment(organization.id, { code: 'D1' });
       await t
         .http()
         .post(`${V1}/departments`)
-        .send({ propertyId: property.id, code: 'D1', name: 'x' })
+        .send({ organizationId: organization.id, code: 'D1', name: 'x' })
         .expect(409);
+      // The same code in another organization's catalog is fine.
+      await fx.catalogDepartment((await fx.organization()).id, { code: 'D1' });
       await fx.hub(organization.id, { code: 'H1' });
       await t
         .http()
@@ -91,7 +93,7 @@ describe('Org integrity rules (e2e)', () => {
     it.each([
       ['divisions', { organizationId: MISSING_ID }],
       ['properties', { divisionId: MISSING_ID }],
-      ['departments', { propertyId: MISSING_ID }],
+      ['departments', { organizationId: MISSING_ID }],
       ['hubs', { organizationId: MISSING_ID }],
     ])('%s: missing parent is 422 ORG_PARENT_NOT_FOUND', async (path, parent) => {
       const res = await t
@@ -162,28 +164,44 @@ describe('Org integrity rules (e2e)', () => {
       });
     });
 
-    it('division with properties, property with departments', async () => {
-      const { division, property } = await fx.chain();
+    it('division with properties, property with departments, used catalog department', async () => {
+      const { division, property, department } = await fx.chain();
       await t.http().delete(`${V1}/divisions/${division.id}`).expect(409);
-      await t.http().delete(`${V1}/properties/${property.id}`).expect(409);
+      const res = await t.http().delete(`${V1}/properties/${property.id}`).expect(409);
+      expect(res.body.details).toEqual({ children: { departments: 1 } });
+      await t.http().delete(`${V1}/departments/${department.departmentId}`).expect(409);
+    });
+
+    it('organization with only a catalog department', async () => {
+      const org = await fx.organization();
+      await fx.catalogDepartment(org.id);
+      const res = await t.http().delete(`${V1}/organizations/${org.id}`).expect(409);
+      expect(res.body).toMatchObject({
+        code: 'ORG_UNIT_HAS_CHILDREN',
+        details: { children: { departments: 1 } },
+      });
     });
 
     it('bottom-up deletion of the whole chain succeeds', async () => {
       const { organization, division, property, department } = await fx.chain();
-      await t.http().delete(`${V1}/departments/${department.id}`).expect(204);
+      await t
+        .http()
+        .put(`${V1}/properties/${property.id}/departments`)
+        .send({ departmentIds: [] })
+        .expect(200);
       await t.http().delete(`${V1}/properties/${property.id}`).expect(204);
       await t.http().delete(`${V1}/divisions/${division.id}`).expect(204);
+      await t.http().delete(`${V1}/departments/${department.departmentId}`).expect(204);
       await t.http().delete(`${V1}/organizations/${organization.id}`).expect(204);
     });
   });
 
   describe('status changes', () => {
     it('deactivation is blocked while active children exist', async () => {
-      const { organization, division, property } = await fx.chain();
+      const { organization, division } = await fx.chain();
       for (const [path, id] of [
         ['organizations', organization.id],
         ['divisions', division.id],
-        ['properties', property.id],
       ]) {
         const res = await t
           .http()
@@ -197,7 +215,7 @@ describe('Org integrity rules (e2e)', () => {
     it('top-down deactivation is possible bottom-up, reactivation top-down', async () => {
       const { organization, division, property, department } = await fx.chain();
       const chain: Array<[string, string]> = [
-        ['departments', department.id],
+        ['departments', department.departmentId],
         ['properties', property.id],
         ['divisions', division.id],
         ['organizations', organization.id],
@@ -209,7 +227,7 @@ describe('Org integrity rules (e2e)', () => {
       // A child cannot be reactivated under an inactive parent.
       const blocked = await t
         .http()
-        .patch(`${V1}/departments/${department.id}`)
+        .patch(`${V1}/departments/${department.departmentId}`)
         .send({ status: 'ACTIVE' })
         .expect(409);
       expect(blocked.body.code).toBe('ORG_PARENT_INACTIVE');
@@ -223,7 +241,7 @@ describe('Org integrity rules (e2e)', () => {
       const { division, property, department } = await fx.chain();
       await t
         .http()
-        .patch(`${V1}/departments/${department.id}`)
+        .patch(`${V1}/departments/${department.departmentId}`)
         .send({ status: 'INACTIVE' })
         .expect(200);
       await t
@@ -231,7 +249,12 @@ describe('Org integrity rules (e2e)', () => {
         .patch(`${V1}/properties/${property.id}`)
         .send({ status: 'INACTIVE' })
         .expect(200);
-      await t.http().delete(`${V1}/departments/${department.id}`).expect(204);
+      // Removing a department from an inactive property is allowed (adding is not).
+      await t
+        .http()
+        .put(`${V1}/properties/${property.id}/departments`)
+        .send({ departmentIds: [] })
+        .expect(200);
       await t.http().delete(`${V1}/properties/${property.id}`).expect(204);
       await t.http().delete(`${V1}/divisions/${division.id}`).expect(204);
     });

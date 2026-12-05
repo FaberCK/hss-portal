@@ -61,3 +61,11 @@ Out of scope for the current plan; collected here instead of being built (plan.m
   subsystems, load `subsystems.<key>` only under `/s/<key>`.
 - **Admin panel polish** – drag-and-drop moving of units between parents, bulk user
   actions (disable, grant), and a per-module "who has access" view are not built.
+- **Department catalog at scale** – the Departments screen and the assignment dialog load
+  up to 100 catalog entries and filter on the client; larger catalogs need server-side
+  search and paging there (the API already supports `search` and pages).
+- **Pending e-mail change in the UI** – the request answer says where the link went, but
+  the profile and user form do not show a pending change after a reload, and there is no
+  "cancel request" (a newer request revokes the older link).
+- **Department names per Property** – a catalog Department has one name everywhere; a
+  per-Property display name or description on `property_departments` could come later.

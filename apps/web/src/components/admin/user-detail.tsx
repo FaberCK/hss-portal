@@ -2,6 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  eidSchema,
   globalRoleSchema,
   personNameSchema,
   type UpdateUserInput,
@@ -20,6 +21,7 @@ import { UserStatusBadge } from '@/components/admin/status-badge';
 import { UserAdminScopes } from '@/components/admin/user-admin-scopes';
 import { UserGrants } from '@/components/admin/user-grants';
 import { UserMemberships } from '@/components/admin/user-memberships';
+import { EmailChangeForm } from '@/components/email-change-form';
 import { FormField } from '@/components/form-field';
 import { autonym } from '@/components/language-switcher';
 import { LoadError, PageSkeleton } from '@/components/portal/states';
@@ -67,6 +69,7 @@ export function UserDetail({ id }: { id: string }) {
             {data.firstName} {data.lastName}
           </h1>
           <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
+            <span>{data.eid ?? t('eidMissing')}</span>
             <span>{data.email}</span>
             <span>{roles(data.globalRole)}</span>
             <UserStatusBadge status={data.status} />
@@ -85,6 +88,15 @@ export function UserDetail({ id }: { id: string }) {
       ) : null}
       <AccountCard user={data} editable={editable} />
       {editable ? <ActionsCard user={data} /> : null}
+      {editable ? (
+        <Card className="flex flex-col gap-4">
+          <div>
+            <CardTitle>{t('emailChange.title')}</CardTitle>
+            <CardDescription>{t('emailChange.description')}</CardDescription>
+          </div>
+          <EmailChangeForm target={{ userId: data.id }} currentEmail={data.email} />
+        </Card>
+      ) : null}
       <UserMemberships user={data} editable={editable} />
       {permissions.isSuperAdmin && data.globalRole === 'ADMIN' ? (
         <UserAdminScopes user={data} />
@@ -95,6 +107,7 @@ export function UserDetail({ id }: { id: string }) {
 }
 
 const accountSchema = z.object({
+  eid: eidSchema,
   firstName: personNameSchema,
   lastName: personNameSchema,
   phone: z.union([
@@ -126,6 +139,7 @@ function AccountCard({ user, editable }: { user: User; editable: boolean }) {
   const form = useForm<AccountValues, unknown, AccountOutput>({
     resolver: zodResolver(accountSchema),
     defaultValues: {
+      eid: user.eid ?? '',
       firstName: user.firstName,
       lastName: user.lastName,
       phone: user.phone ?? '',
@@ -138,6 +152,7 @@ function AccountCard({ user, editable }: { user: User; editable: boolean }) {
   const save = useMutation({
     mutationFn: (values: AccountOutput) => {
       const all: UpdateUserInput = {
+        eid: values.eid,
         firstName: values.firstName,
         lastName: values.lastName,
         phone: values.phone === '' ? null : values.phone,
@@ -153,6 +168,7 @@ function AccountCard({ user, editable }: { user: User; editable: boolean }) {
     },
     onSuccess: async (updated) => {
       form.reset({
+        eid: updated.eid ?? '',
         firstName: updated.firstName,
         lastName: updated.lastName,
         phone: updated.phone ?? '',
@@ -200,6 +216,16 @@ function AccountCard({ user, editable }: { user: User; editable: boolean }) {
           {save.isSuccess && !form.formState.isDirty ? (
             <Alert tone="success">{common('saved')}</Alert>
           ) : null}
+          {user.eid === null ? <Alert>{t('detail.eidMissing')}</Alert> : null}
+          <FormField
+            label={t('form.eid')}
+            hint={t('form.eidHint')}
+            autoComplete="off"
+            className="uppercase"
+            maxLength={10}
+            error={errors.eid}
+            {...form.register('eid')}
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
               label={t('form.firstName')}

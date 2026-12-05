@@ -31,7 +31,8 @@ const UNIT_TABLES: Record<GrantScopeType, { table: string; organization: string 
   DIVISION: { table: 'divisions', organization: 'organization_id' },
   PROPERTY: { table: 'properties', organization: 'organization_id' },
   HUB: { table: 'hubs', organization: 'organization_id' },
-  DEPARTMENT: { table: 'departments', organization: 'organization_id' },
+  // Locked by its own query: a department unit is a department at a property (Phase 6a).
+  DEPARTMENT: { table: 'property_departments', organization: 'organization_id' },
 };
 
 /** Lock order of the unit tables, so concurrent writers never wait on each other in a cycle. */
@@ -264,12 +265,20 @@ export class GrantsService {
       const ids = [...new Set(grants.filter((g) => g.scopeType === type).map((g) => g.scopeId))];
       if (ids.length === 0) continue;
       const { table, organization } = UNIT_TABLES[type];
-      const property = type === 'DEPARTMENT' ? 'property_id' : 'NULL::uuid';
-      const rows = await tx.$queryRaw<LockedUnit[]>(Prisma.sql`
-        SELECT id, ${Prisma.raw(organization)} AS "organizationId",
-               ${Prisma.raw(property)} AS "propertyId",
-               status::text AS status, deleted_at AS "deletedAt"
-        FROM ${Prisma.raw(table)} WHERE id = ANY(${ids}::uuid[]) ORDER BY id FOR UPDATE`);
+      // A department at a property has no status of its own: it takes the catalog
+      // department's, and counts as deleted when either row is.
+      const rows =
+        type === 'DEPARTMENT'
+          ? await tx.$queryRaw<LockedUnit[]>`
+              SELECT pd.id, pd.organization_id AS "organizationId", pd.property_id AS "propertyId",
+                     d.status::text AS status, COALESCE(pd.deleted_at, d.deleted_at) AS "deletedAt"
+              FROM property_departments pd JOIN departments d ON d.id = pd.department_id
+              WHERE pd.id = ANY(${ids}::uuid[]) ORDER BY pd.id FOR UPDATE OF pd`
+          : await tx.$queryRaw<LockedUnit[]>(Prisma.sql`
+              SELECT id, ${Prisma.raw(organization)} AS "organizationId",
+                     NULL::uuid AS "propertyId",
+                     status::text AS status, deleted_at AS "deletedAt"
+              FROM ${Prisma.raw(table)} WHERE id = ANY(${ids}::uuid[]) ORDER BY id FOR UPDATE`);
       rows.forEach((row) => units.set(`${type}:${row.id}`, row));
     }
     return units;

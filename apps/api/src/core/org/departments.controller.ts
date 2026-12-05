@@ -31,7 +31,11 @@ import {
   UpdateDepartmentDto,
 } from './org.dto.js';
 
-/** CRUD of departments (SUPER_ADMIN; ADMIN in departments of their properties). */
+/**
+ * The department catalog of an organization (plan.md Phase 6a): SUPER_ADMIN writes,
+ * ADMIN reads the catalog of their organization. Departments are assigned to properties
+ * with `PUT /properties/:id/departments`.
+ */
 @ApiTags('departments')
 @ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN)
 @Roles('SUPER_ADMIN')
@@ -42,7 +46,7 @@ export class DepartmentsController {
   /** Lists departments. */
   @Get()
   @Roles('SUPER_ADMIN', 'ADMIN')
-  @ApiOperation({ summary: 'List departments' })
+  @ApiOperation({ summary: 'List catalog departments' })
   @ApiOkResponse({ type: DepartmentPageDto })
   list(
     @Query() query: ListDepartmentsQueryDto,
@@ -55,19 +59,17 @@ export class DepartmentsController {
   @Get(':id')
   @Roles('SUPER_ADMIN', 'ADMIN')
   @ManagedScope('DEPARTMENT', 'param:id')
-  @ApiOperation({ summary: 'Get a department' })
+  @ApiOperation({ summary: 'Get a catalog department' })
   @ApiOkResponse({ type: DepartmentDto })
   @ApiErrors(HttpStatus.NOT_FOUND)
-  get(@Param() { id }: IdParamDto): Promise<Department> {
-    return this.departments.get(id);
+  get(@Param() { id }: IdParamDto, @CurrentUser() user: AuthenticatedUser): Promise<Department> {
+    return this.departments.get(id, user);
   }
 
-  /** Creates a department. */
+  /** Adds a department to the catalog. */
   @Post()
-  @Roles('SUPER_ADMIN', 'ADMIN')
-  @ManagedScope('PROPERTY', 'body:propertyId', 'parent')
   @ApiOperation({
-    summary: 'Create a department',
+    summary: 'Create a catalog department',
     description: 'Errors: ORG_PARENT_NOT_FOUND (422), ORG_PARENT_INACTIVE, ORG_CODE_TAKEN (409).',
   })
   @ApiCreatedResponse({ type: DepartmentDto })
@@ -76,12 +78,10 @@ export class DepartmentsController {
     return this.departments.create(body);
   }
 
-  /** Updates a department. */
+  /** Updates a catalog department. */
   @Patch(':id')
-  @Roles('SUPER_ADMIN', 'ADMIN')
-  @ManagedScope('DEPARTMENT', 'param:id')
   @ApiOperation({
-    summary: 'Update a department',
+    summary: 'Update a catalog department',
     description: 'Conflicts: ORG_CODE_TAKEN, ORG_PARENT_INACTIVE (activation).',
   })
   @ApiOkResponse({ type: DepartmentDto })
@@ -90,14 +90,15 @@ export class DepartmentsController {
     return this.departments.update(id, body);
   }
 
-  /** Soft-deletes a department. */
+  /** Soft-deletes a catalog department that no property uses. */
   @Delete(':id')
-  @Roles('SUPER_ADMIN', 'ADMIN')
-  @ManagedScope('DEPARTMENT', 'param:id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Delete a department (soft)' })
+  @ApiOperation({
+    summary: 'Delete a catalog department (soft)',
+    description: 'Conflict: ORG_UNIT_HAS_CHILDREN while a property uses it.',
+  })
   @ApiNoContentResponse()
-  @ApiErrors(HttpStatus.NOT_FOUND)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   remove(@Param() { id }: IdParamDto): Promise<void> {
     return this.departments.remove(id);
   }

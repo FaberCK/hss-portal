@@ -24,6 +24,8 @@ export function db(): pg.Pool {
 export interface TestUser {
   id: string;
   email: string;
+  /** Login EID (`T` + 9 hex digits, unique per run). */
+  eid: string;
   firstName: string;
   /** Raw invitation token (as it would appear in the invitation e-mail). */
   invitationToken: string;
@@ -41,20 +43,21 @@ export async function createInvitedUser(
 ): Promise<TestUser> {
   const id = randomUUID();
   const email = `user-${id}@${TEST_EMAIL_DOMAIN}`;
+  const eid = testEid();
   const firstName = 'Ada';
   const invitationToken = randomBytes(32).toString('base64url');
   const tokenHash = createHash('sha256').update(invitationToken).digest('hex');
   await db().query(
-    `INSERT INTO users (id, email, first_name, last_name, locale, global_role, updated_at)
-     VALUES ($1, $2, $3, 'Tester', $4, $5, now())`,
-    [id, email, firstName, options.locale ?? null, options.globalRole ?? 'USER'],
+    `INSERT INTO users (id, email, eid, first_name, last_name, locale, global_role, updated_at)
+     VALUES ($1, $2, $3, $4, 'Tester', $5, $6, now())`,
+    [id, email, eid, firstName, options.locale ?? null, options.globalRole ?? 'USER'],
   );
   await db().query(
     `INSERT INTO invitations (id, user_id, email, token_hash, locale, expires_at)
      VALUES ($1, $2, $3, $4, $5, now() + interval '1 day')`,
     [randomUUID(), id, email, tokenHash, options.locale ?? 'en'],
   );
-  return { id, email, firstName, invitationToken };
+  return { id, email, eid, firstName, invitationToken };
 }
 
 /**
@@ -86,6 +89,12 @@ export async function removeTestUsers(): Promise<void> {
     [pattern],
   );
   // Structure created through the admin UI by the tests (codes start with E2E).
+  await db().query(
+    `UPDATE property_departments SET deleted_at = now()
+     WHERE deleted_at IS NULL
+       AND (property_id IN (SELECT id FROM properties WHERE code LIKE 'E2E%')
+         OR department_id IN (SELECT id FROM departments WHERE code LIKE 'E2E%'))`,
+  );
   for (const table of ['departments', 'properties', 'hubs', 'divisions']) {
     await db().query(
       `UPDATE ${table} SET deleted_at = now() WHERE deleted_at IS NULL AND code LIKE 'E2E%'`,
@@ -93,6 +102,14 @@ export async function removeTestUsers(): Promise<void> {
   }
   await pool?.end();
   pool = undefined;
+}
+
+/**
+ * A unique EID for a test account (`T` + 9 hex digits). Accounts of the tests are
+ * soft-deleted, and EIDs of deleted accounts stay taken, so every run needs new ones.
+ */
+export function testEid(): string {
+  return `T${randomBytes(5).toString('hex').toUpperCase().slice(0, 9)}`;
 }
 
 /** A unique unit code for this run (`E2E...`, removed by the teardown). */

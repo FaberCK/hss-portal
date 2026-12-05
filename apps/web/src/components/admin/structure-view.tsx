@@ -2,11 +2,15 @@
 
 import { type OrgTree, type OrgUnitType, type UnitStatus } from '@portal/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronRight, ListChecks, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
 import { PageHeader } from '@/components/admin/page-header';
+import {
+  PropertyDepartmentsDialog,
+  type PropertyDepartmentsTarget,
+} from '@/components/admin/property-departments-dialog';
 import { UnitStatusBadge } from '@/components/admin/status-badge';
 import { UnitDialog, type UnitDialogTarget } from '@/components/admin/unit-dialog';
 import { LoadError, PageSkeleton, StateMessage } from '@/components/portal/states';
@@ -30,13 +34,17 @@ interface RowActions {
   edit: (type: OrgUnitType, id: string, name: string) => void;
   add: (type: OrgUnitType, parentId: string, parentName: string) => void;
   remove: (target: DeleteTarget) => void;
+  departments: (target: NonNullable<PropertyDepartmentsTarget>) => void;
 }
 
 /**
  * Structure screen (plan.md section 11): the tree Organization → Division → Property →
  * Department with add/edit/delete per row. Super Admins manage every level; Admins see
- * their part of the tree (filtered by the API) and manage the departments of their
- * properties and the properties' data.
+ * their part of the tree (filtered by the API) and edit their properties' data.
+ *
+ * Departments come from the organization's catalog (`/admin/departments`, Phase 6a):
+ * a property's "Departments" button chooses which ones it has, so department rows here
+ * have no actions of their own.
  */
 export function StructureView() {
   const t = useTranslations('admin');
@@ -46,6 +54,7 @@ export function StructureView() {
   const tree = useOrgTree();
   const [dialog, setDialog] = useState<UnitDialogTarget>(null);
   const [toDelete, setToDelete] = useState<DeleteTarget | null>(null);
+  const [departmentsOf, setDepartmentsOf] = useState<PropertyDepartmentsTarget>(null);
 
   const remove = useMutation({
     mutationFn: (target: DeleteTarget) => deleteUnit(target.type, target.id),
@@ -65,6 +74,7 @@ export function StructureView() {
       remove.reset();
       setToDelete(target);
     },
+    departments: setDepartmentsOf,
   };
 
   if (tree.isPending) return <PageSkeleton />;
@@ -103,6 +113,7 @@ export function StructureView() {
         </Card>
       )}
       <UnitDialog target={dialog} onClose={() => setDialog(null)} />
+      <PropertyDepartmentsDialog target={departmentsOf} onClose={() => setDepartmentsOf(null)} />
       <ConfirmDialog
         open={toDelete !== null}
         onOpenChange={(open) => (!open ? setToDelete(null) : undefined)}
@@ -153,7 +164,16 @@ function StructureTree({ tree, actions }: { tree: OrgTree; actions: RowActions }
                     actions={actions}
                     canEdit={permissions.canEditProperty(property.id)}
                     canDelete={all}
-                    childType={manages ? 'DEPARTMENT' : undefined}
+                    onDepartments={
+                      manages
+                        ? () =>
+                            actions.departments({
+                              id: property.id,
+                              name: property.name,
+                              organizationId: org.id,
+                            })
+                        : undefined
+                    }
                   >
                     {property.departments.map((department) => (
                       <TreeRow
@@ -161,8 +181,8 @@ function StructureTree({ tree, actions }: { tree: OrgTree; actions: RowActions }
                         type="DEPARTMENT"
                         node={department}
                         actions={actions}
-                        canEdit={manages}
-                        canDelete={manages}
+                        canEdit={false}
+                        canDelete={false}
                       />
                     ))}
                   </TreeRow>
@@ -184,7 +204,9 @@ interface TreeRowProps {
   canEdit: boolean;
   canDelete: boolean;
   /** Level that can be added below this row, if the caller may add one. */
-  childType?: 'DIVISION' | 'PROPERTY' | 'DEPARTMENT';
+  childType?: 'DIVISION' | 'PROPERTY';
+  /** Properties: opens the choice of catalog departments, if the caller may change it. */
+  onDepartments?: () => void;
   children?: ReactNode;
 }
 
@@ -192,7 +214,16 @@ interface TreeRowProps {
  * One unit with a disclosure button for its children (`aria-expanded`), so the tree is
  * operable with the keyboard and announced correctly without a custom tree widget.
  */
-function TreeRow({ type, node, actions, canEdit, canDelete, childType, children }: TreeRowProps) {
+function TreeRow({
+  type,
+  node,
+  actions,
+  canEdit,
+  canDelete,
+  childType,
+  onDepartments,
+  children,
+}: TreeRowProps) {
   const t = useTranslations('admin');
   const scopeTypes = useTranslations('common.scopeTypes');
   const [expanded, setExpanded] = useState(true);
@@ -234,6 +265,16 @@ function TreeRow({ type, node, actions, canEdit, canDelete, childType, children 
               onClick={() => actions.add(childType, node.id, node.name)}
             >
               <Plus /> {t(`units.add.${childType}`)}
+            </Button>
+          ) : null}
+          {onDepartments ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t('departments.assign.open', { name: node.name })}
+              onClick={onDepartments}
+            >
+              <ListChecks /> {t('departments.assign.button')}
             </Button>
           ) : null}
           {canEdit ? (

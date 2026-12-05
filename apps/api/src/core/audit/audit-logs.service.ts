@@ -102,7 +102,7 @@ export class AuditLogsService {
               : type === 'PROPERTY'
                 ? await this.prisma.property.findMany({ ...byId, where })
                 : type === 'DEPARTMENT'
-                  ? await this.prisma.department.findMany({ ...byId, where })
+                  ? await this.departmentNames(ids)
                   : await this.prisma.hub.findMany({ ...byId, where });
         return units.map((u): [string, string] => [`${type}:${u.id}`, u.name]);
       }),
@@ -126,5 +126,34 @@ export class AuditLogsService {
       })(),
     ].flat();
     return new Map((await Promise.all(lookups)).flat());
+  }
+
+  /**
+   * Names of `DEPARTMENT` entities. Catalog departments are named directly; entries
+   * written before Phase 6a point at what is now a department at a property, named
+   * "<department> (<property>)" so the history stays readable.
+   */
+  private async departmentNames(ids: string[]): Promise<Array<{ id: string; name: string }>> {
+    const [catalog, assignments] = await Promise.all([
+      this.prisma.department.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, name: true },
+      }),
+      this.prisma.propertyDepartment.findMany({
+        where: { id: { in: ids } },
+        select: {
+          id: true,
+          department: { select: { name: true } },
+          property: { select: { name: true } },
+        },
+      }),
+    ]);
+    return [
+      ...catalog,
+      ...assignments.map((a) => ({
+        id: a.id,
+        name: `${a.department.name} (${a.property.name})`,
+      })),
+    ];
   }
 }

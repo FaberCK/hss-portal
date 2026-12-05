@@ -15,11 +15,11 @@ export interface AdminPermissions {
   selfId: string | undefined;
   /** Own organization (Admins create users there). */
   organizationId: string | null;
-  /** Create, edit and delete organizations, divisions, properties and HUBs. */
+  /** Create, edit and delete organizations, divisions, properties, HUBs and catalog departments. */
   manageStructure: boolean;
   /** Edit a property (Admins: name and address of their own). */
   canEditProperty: (propertyId: string) => boolean;
-  /** Create, edit and delete departments of a property. */
+  /** Choose which catalog departments a property has. */
   canManageDepartmentsOf: (propertyId: string) => boolean;
   /** Change a user's account (Admins: USER accounts only). */
   canEditUser: (user: Pick<User, 'id' | 'globalRole'>) => boolean;

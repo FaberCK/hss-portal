@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 /** Sections of the administration, in navigation order. */
 const SECTIONS = [
   { href: '/admin/structure', key: 'structure' },
+  { href: '/admin/departments', key: 'departments' },
   { href: '/admin/hubs', key: 'hubs' },
   { href: '/admin/users', key: 'users' },
   { href: '/admin/subsystems', key: 'subsystems' },

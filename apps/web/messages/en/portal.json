@@ -38,7 +38,8 @@
       "firstName": "First name",
       "lastName": "Last name",
       "phone": "Phone",
-      "saved": "Your details have been saved."
+      "saved": "Your details have been saved.",
+      "eid": "EID"
     },
     "preferences": {
       "title": "Language and time zone",
@@ -68,10 +69,21 @@
       "revoke": "Sign out",
       "revokeAll": "Sign out everywhere",
       "revoked": "The device has been signed out."
+    },
+    "emailChange": {
+      "title": "E-mail address",
+      "description": "We send a link to the new address. The change takes effect when you open it, and you are signed out everywhere."
     }
   },
   "forcedPasswordChange": {
     "title": "Change your password",
     "description": "Your administrator asked you to choose a new password before using the portal."
+  },
+  "emailChange": {
+    "newEmail": "New e-mail address",
+    "current": "Current address: {email}",
+    "currentPassword": "Current password",
+    "submit": "Send confirmation link",
+    "sent": "A confirmation link has been sent to {email}. It is valid until {expires}. The address stays the same until the link is opened."
   }
 }

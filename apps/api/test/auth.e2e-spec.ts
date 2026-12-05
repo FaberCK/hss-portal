@@ -44,7 +44,7 @@ describe('Auth (e2e)', () => {
         .anon()
         .post(`${V1}/auth/login`)
         .send({
-          email: `  ${user.email.toUpperCase()} `,
+          login: `  ${user.email.toUpperCase()} `,
           password: user.password,
         });
       expect(res.status).toBe(200);
@@ -78,11 +78,11 @@ describe('Auth (e2e)', () => {
       const wrong = await t
         .anon()
         .post(`${V1}/auth/login`)
-        .send({ email: user.email, password: 'not-the-password' });
+        .send({ login: user.email, password: 'not-the-password' });
       const unknown = await t
         .anon()
         .post(`${V1}/auth/login`)
-        .send({ email: 'nobody@example.test', password: 'not-the-password' });
+        .send({ login: 'nobody@example.test', password: 'not-the-password' });
       expect(wrong.status).toBe(401);
       expect(unknown.status).toBe(401);
       expect(wrong.body).toEqual(unknown.body);
@@ -93,7 +93,7 @@ describe('Auth (e2e)', () => {
         where: { action: AuditAction.AUTH_LOGIN_FAILED },
       });
       expect(failures.map((f) => (f.after as { reason: string }).reason).sort()).toEqual([
-        'UNKNOWN_EMAIL',
+        'UNKNOWN_LOGIN',
         'WRONG_PASSWORD',
       ]);
     });
@@ -103,7 +103,7 @@ describe('Auth (e2e)', () => {
       const res = await t
         .anon()
         .post(`${V1}/auth/login`)
-        .send({ email: user.email, password: TEST_PASSWORD });
+        .send({ login: user.email, password: TEST_PASSWORD });
       expect(res.body.code).toBe('AUTH_INVALID_CREDENTIALS');
     });
 
@@ -112,12 +112,12 @@ describe('Auth (e2e)', () => {
       const guess = await t
         .anon()
         .post(`${V1}/auth/login`)
-        .send({ email: user.email, password: 'a-wrong-guess' });
+        .send({ login: user.email, password: 'a-wrong-guess' });
       expect(guess.body.code).toBe('AUTH_INVALID_CREDENTIALS');
       const right = await t
         .anon()
         .post(`${V1}/auth/login`)
-        .send({ email: user.email, password: user.password });
+        .send({ login: user.email, password: user.password });
       expect(right.status).toBe(403);
       expect(right.body.code).toBe('AUTH_ACCOUNT_DISABLED');
     });
@@ -130,7 +130,7 @@ describe('Auth (e2e)', () => {
         .inject({
           method: 'POST',
           url: `${V1}/auth/login`,
-          payload: { email: user.email, password: user.password },
+          payload: { login: user.email, password: user.password },
         });
       expect(res.statusCode).toBe(403);
       expect(res.json()).toMatchObject({ code: 'CSRF_HEADER_MISSING' });
@@ -145,13 +145,13 @@ describe('Auth (e2e)', () => {
         await t
           .anon()
           .post(`${V1}/auth/login`)
-          .send({ email: user.email, password: `wrong-${i}` })
+          .send({ login: user.email, password: `wrong-${i}` })
           .expect(401);
       }
       const locked = await t
         .anon()
         .post(`${V1}/auth/login`)
-        .send({ email: user.email, password: user.password });
+        .send({ login: user.email, password: user.password });
       expect(locked.status).toBe(423);
       expect(locked.body.code).toBe('AUTH_ACCOUNT_LOCKED');
       expect(locked.body.details.retryAfterSeconds).toBeGreaterThan(0);
@@ -174,13 +174,13 @@ describe('Auth (e2e)', () => {
         await t
           .anon()
           .post(`${V1}/auth/login`)
-          .send({ email: 'ghost@example.test', password: `wrong-${i}` })
+          .send({ login: 'ghost@example.test', password: `wrong-${i}` })
           .expect(401);
       }
       const res = await t
         .anon()
         .post(`${V1}/auth/login`)
-        .send({ email: 'ghost@example.test', password: 'wrong' });
+        .send({ login: 'ghost@example.test', password: 'wrong' });
       expect(res.body.code).toBe('AUTH_ACCOUNT_LOCKED');
     });
 
@@ -188,7 +188,7 @@ describe('Auth (e2e)', () => {
       const user = await createUser(t);
       const owner = await signIn(t, user.email, user.password);
       for (let i = 0; i < config.rateLimit.loginPerAccount; i += 1) {
-        await t.anon().post(`${V1}/auth/login`).send({ email: user.email, password: 'x-wrong' });
+        await t.anon().post(`${V1}/auth/login`).send({ login: user.email, password: 'x-wrong' });
       }
       await owner.get(`${V1}/me`).expect(200);
     });
@@ -199,13 +199,13 @@ describe('Auth (e2e)', () => {
         await t
           .anon()
           .post(`${V1}/auth/login`)
-          .send({ email: `spray${i}@example.test`, password: 'wrong' })
+          .send({ login: `spray${i}@example.test`, password: 'wrong' })
           .expect(401);
       }
       const res = await t
         .anon()
         .post(`${V1}/auth/login`)
-        .send({ email: 'spray-last@example.test', password: 'wrong' });
+        .send({ login: 'spray-last@example.test', password: 'wrong' });
       expect(res.status).toBe(429);
       expect(res.body.code).toBe('RATE_LIMITED');
     });
@@ -271,7 +271,7 @@ describe('Auth (e2e)', () => {
       const agent = t.anon();
       const login = await agent
         .post(`${V1}/auth/login`)
-        .send({ email: user.email, password: user.password });
+        .send({ login: user.email, password: user.password });
       const first = refreshCookieOf(login);
       const refreshed = await agent.post(`${V1}/auth/refresh`).expect(204);
       const second = refreshCookieOf(refreshed);
@@ -293,7 +293,7 @@ describe('Auth (e2e)', () => {
       const victim = t.anon();
       const login = await victim
         .post(`${V1}/auth/login`)
-        .send({ email: user.email, password: user.password });
+        .send({ login: user.email, password: user.password });
       const stolen = refreshCookieOf(login);
       await victim.post(`${V1}/auth/refresh`).expect(204);
 
@@ -321,7 +321,7 @@ describe('Auth (e2e)', () => {
       const login = await t
         .anon()
         .post(`${V1}/auth/login`)
-        .send({ email: user.email, password: user.password });
+        .send({ login: user.email, password: user.password });
       const token = refreshCookieOf(login);
       const results = await Promise.all(
         [1, 2].map(() =>

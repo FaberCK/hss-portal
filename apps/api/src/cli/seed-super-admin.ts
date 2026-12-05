@@ -14,6 +14,7 @@ try {
   const result = await ensureSuperAdmin(prisma, {
     email: process.env.SEED_SUPERADMIN_EMAIL,
     password: process.env.SEED_SUPERADMIN_PASSWORD,
+    eid: process.env.SEED_SUPERADMIN_EID,
   });
   console.log(`Super Admin seed: ${result}`);
 } finally {

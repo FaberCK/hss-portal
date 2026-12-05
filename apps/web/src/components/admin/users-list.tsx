@@ -9,25 +9,31 @@ import { PageHeader } from '@/components/admin/page-header';
 import { Pagination } from '@/components/admin/pagination';
 import { UserStatusBadge } from '@/components/admin/status-badge';
 import { LoadError, PageSkeleton, StateMessage } from '@/components/portal/states';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, Td, Th } from '@/components/ui/table';
 import { useOrgTree, useUsers } from '@/lib/admin/queries';
-import { indexTree, unitLabel } from '@/lib/admin/units';
+import { catalogDepartments, indexTree, unitLabel } from '@/lib/admin/units';
 import { useErrorMessage } from '@/lib/use-error-message';
 
 const PAGE_SIZE = 25;
 
 type Filters = Pick<
   Partial<ListUsersQuery>,
-  'search' | 'status' | 'globalRole' | 'propertyId' | 'departmentId'
+  'search' | 'status' | 'globalRole' | 'propertyId' | 'departmentId' | 'missingEid'
 >;
 
 /**
  * Users screen (plan.md section 11): filterable, paginated list. The API returns only
  * users in the caller's scope and applies the filters in the same query; the property
- * and department pickers offer only units the caller can see.
+ * and department pickers offer only units the caller can see. The department filter is
+ * a catalog department (at any property, or at the chosen one).
+ *
+ * Accounts from before EIDs were introduced are flagged and can be listed on their own,
+ * so administrators can complete them (plan.md Phase 6a).
  */
 export function UsersList() {
   const t = useTranslations('admin.users');
@@ -52,9 +58,7 @@ export function UsersList() {
     setFilters({ ...filters, ...next });
     setPage(1);
   };
-  const departments = units.byType.DEPARTMENT.filter(
-    (d) => !filters.propertyId || d.propertyId === filters.propertyId,
-  );
+  const departments = catalogDepartments(units, filters.propertyId);
 
   return (
     <div className="flex flex-col gap-6">
@@ -72,7 +76,7 @@ export function UsersList() {
       <form
         role="search"
         aria-label={t('filters.label')}
-        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+        className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-6"
         onSubmit={(event) => {
           event.preventDefault();
           update({ search: search.trim() || undefined });
@@ -153,12 +157,18 @@ export function UsersList() {
           >
             <AnyOption />
             {departments.map((department) => (
-              <option key={department.id} value={department.id}>
-                {unitLabel(department)}
+              <option key={department.departmentId} value={department.departmentId}>
+                {department.name}
               </option>
             ))}
           </NativeSelect>
         </div>
+        <Checkbox
+          className="pb-2"
+          label={t('filters.missingEid')}
+          checked={filters.missingEid === true}
+          onChange={(event) => update({ missingEid: event.target.checked ? true : undefined })}
+        />
       </form>
 
       {users.isPending ? (
@@ -178,6 +188,7 @@ export function UsersList() {
             <thead>
               <tr>
                 <Th>{t('columns.name')}</Th>
+                <Th>{t('columns.eid')}</Th>
                 <Th>{t('columns.email')}</Th>
                 <Th>{t('columns.role')}</Th>
                 <Th>{t('columns.status')}</Th>
@@ -192,6 +203,7 @@ export function UsersList() {
                       {t('nameFormat', { firstName: user.firstName, lastName: user.lastName })}
                     </Link>
                   </Td>
+                  <Td>{user.eid ?? <Badge tone="warning">{t('eidMissing')}</Badge>}</Td>
                   <Td>{user.email}</Td>
                   <Td>{roles(user.globalRole)}</Td>
                   <Td>

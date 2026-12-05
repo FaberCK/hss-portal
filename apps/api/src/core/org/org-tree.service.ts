@@ -11,7 +11,8 @@ const BY_NAME = { orderBy: { name: 'asc' } } as const;
 
 /**
  * Builds `GET /org/tree`: Organization → Division → Property → Department, plus each
- * organization's HUBs with their property ids.
+ * organization's HUBs with their property ids. Department nodes are the catalog
+ * departments assigned to the property (Phase 6a), identified by the assignment id.
  *
  * Loaded with one nested query (Prisma batches it into a few SQL statements), which is
  * fine for the expected size (tens of divisions, hundreds of properties). Inactive units
@@ -53,7 +54,11 @@ export class OrgTreeService {
               where: { AND: [{ deletedAt: null }, this.access.propertyWhere(scope)] },
               select: {
                 ...NODE,
-                departments: { ...BY_NAME, where: { deletedAt: null }, select: NODE },
+                departments: {
+                  where: { deletedAt: null, department: { deletedAt: null } },
+                  orderBy: { department: { name: 'asc' } },
+                  select: { id: true, departmentId: true, department: { select: NODE } },
+                },
               },
             },
           },
@@ -72,6 +77,18 @@ export class OrgTreeService {
     return {
       organizations: organizations.map((organization) => ({
         ...organization,
+        divisions: organization.divisions.map((division) => ({
+          ...division,
+          properties: division.properties.map((property) => ({
+            ...property,
+            // Department nodes are assignments named after their catalog department.
+            departments: property.departments.map(({ id, departmentId, department }) => ({
+              ...department,
+              id,
+              departmentId,
+            })),
+          })),
+        })),
         hubs: organization.hubs.map(({ properties, ...hub }) => ({
           ...hub,
           propertyIds: properties.map((link) => link.propertyId).sort(),

@@ -13,7 +13,11 @@ import { type Prisma } from '../../generated/prisma/client.js';
 import { PrismaService, type PrismaTx } from '../../prisma/prisma.service.js';
 import { RedisService } from '../../redis/redis.module.js';
 
-/** Entities whose access depends on the caller's management scope. */
+/**
+ * Entities whose access depends on the caller's management scope. `DEPARTMENT` is a
+ * catalog department (`/departments/:id`, Phase 6a); departments at properties are
+ * addressed through their property.
+ */
 export type ScopedEntity = 'ORGANIZATION' | 'DIVISION' | 'PROPERTY' | 'DEPARTMENT' | 'HUB' | 'USER';
 
 /** `read` for GET/HEAD requests, `write` for everything that changes data. */
@@ -75,12 +79,14 @@ const NO_ID = '00000000-0000-0000-0000-000000000000';
 /**
  * The single place for permission logic at portal level (plan.md section 7.4).
  *
- * Model (plan.md section 3, Decision log 2026-12-03):
+ * Model (plan.md section 3, Decision log 2026-12-03 and 2026-12-05):
  *  - SUPER_ADMIN manages everything.
  *  - ADMIN manages the union of the properties assigned directly and the properties of
  *    the HUBs assigned to them (`admin_scopes`), always within their own organization.
- *    From that follow: departments of those properties (read + write), divisions that
- *    contain one of them (read), the assigned HUBs (read), and users with a membership in
+ *    From that follow: the departments assigned to those properties (`property_departments`:
+ *    the Admin chooses which catalog departments a property has), the department catalog
+ *    of their organization (read only; Super Admins maintain it), divisions that contain
+ *    a managed property (read), the assigned HUBs (read), and users with a membership in
  *    a department of a managed property (read; write only for USER accounts, so an Admin
  *    can never act on another Admin or a Super Admin).
  *  - USER manages nothing.
@@ -209,6 +215,9 @@ export class AccessService {
           })) > 0
         );
       case 'DEPARTMENT':
+        // The catalog is shared by the whole organization: Admins read it to choose
+        // departments for their properties, but only Super Admins change it.
+        if (mode === 'write') return false;
         return (
           (await this.prisma.department.count({
             where: { AND: [{ id, deletedAt: null }, this.departmentWhere(scope)] },
@@ -270,7 +279,7 @@ export class AccessService {
       throw unprocessable(
         ErrorCode.USER_MEMBERSHIP_INVALID,
         'Admins must give at least one membership in their properties',
-        { departmentIds: [] },
+        { propertyDepartmentIds: [] },
       );
     }
   }
@@ -308,8 +317,14 @@ export class AccessService {
     return { id: { in: scope.propertyIds } };
   }
 
-  /** Departments of managed properties. */
+  /** Catalog departments of the caller's organization (read-only for Admins). */
   departmentWhere(scope: AccessScope): Prisma.DepartmentWhereInput {
+    if (scope.all) return {};
+    return { organizationId: scope.organizationId ?? NO_ID };
+  }
+
+  /** Departments assigned to managed properties (the units Admins manage members of). */
+  propertyDepartmentWhere(scope: AccessScope): Prisma.PropertyDepartmentWhereInput {
     if (scope.all) return {};
     return { propertyId: { in: scope.propertyIds } };
   }
@@ -325,7 +340,9 @@ export class AccessService {
     if (scope.all) return {};
     return {
       memberships: {
-        some: { department: { deletedAt: null, propertyId: { in: scope.propertyIds } } },
+        some: {
+          propertyDepartment: { deletedAt: null, propertyId: { in: scope.propertyIds } },
+        },
       },
     };
   }
@@ -333,7 +350,7 @@ export class AccessService {
   /** Memberships the caller can see and change (in departments of managed properties). */
   membershipWhere(scope: AccessScope): Prisma.UserDepartmentMembershipWhereInput {
     if (scope.all) return {};
-    return { department: { propertyId: { in: scope.propertyIds } } };
+    return { propertyDepartment: { propertyId: { in: scope.propertyIds } } };
   }
 
   /**
@@ -343,8 +360,9 @@ export class AccessService {
    * gone), so the scope is expanded into id lists here:
    *  - the caller's own actions, wherever they happened;
    *  - managed properties and assigned HUBs;
-   *  - departments of managed properties, including deleted ones, so their deletion
-   *    stays visible;
+   *  - departments: entries about departments at managed properties (including removed
+   *    ones; ids from before Phase 6a point at those assignments) and about the catalog
+   *    departments currently assigned to managed properties;
    *  - users currently in scope (see {@link userWhere}).
    * Organization, division and subsystem events are wider than any Admin scope. Scope is
    * evaluated now, not at the time of the event: a property leaving the scope takes its
@@ -354,19 +372,23 @@ export class AccessService {
    */
   async auditLogWhere(scope: AccessScope, actorId: string): Promise<Prisma.AuditLogWhereInput> {
     if (scope.all) return {};
-    const [departments, users] = await Promise.all([
-      this.prisma.department.findMany({
+    const [assignments, users] = await Promise.all([
+      this.prisma.propertyDepartment.findMany({
         where: { propertyId: { in: scope.propertyIds } },
-        select: { id: true },
+        select: { id: true, departmentId: true, deletedAt: true },
       }),
       this.prisma.user.findMany({ where: this.userWhere(scope), select: { id: true } }),
     ]);
+    const departmentIds = [
+      ...assignments.map((a) => a.id),
+      ...new Set(assignments.filter((a) => a.deletedAt === null).map((a) => a.departmentId)),
+    ];
     return {
       OR: [
         { actorUserId: actorId },
         { entityType: 'PROPERTY', entityId: { in: scope.propertyIds } },
         { entityType: 'HUB', entityId: { in: scope.hubIds } },
-        { entityType: 'DEPARTMENT', entityId: { in: departments.map((d) => d.id) } },
+        { entityType: 'DEPARTMENT', entityId: { in: departmentIds } },
         { entityType: 'USER', entityId: { in: users.map((u) => u.id) } },
       ],
     };
@@ -457,7 +479,7 @@ export class AccessService {
    */
   async grantWhere(scope: AccessScope): Promise<Prisma.UserSubsystemGrantWhereInput> {
     if (scope.all) return {};
-    const departments = await this.prisma.department.findMany({
+    const departments = await this.prisma.propertyDepartment.findMany({
       where: { propertyId: { in: scope.propertyIds }, deletedAt: null },
       select: { id: true },
     });
@@ -596,8 +618,10 @@ export class AccessService {
         await addProperty(target.id);
         break;
       case 'DEPARTMENT': {
-        const department = await this.prisma.department.findFirst({
-          where: { id: target.id, deletedAt: null },
+        // A department target is a department at a property; removing it from the
+        // property, or deleting the catalog department, ends every grant's coverage.
+        const department = await this.prisma.propertyDepartment.findFirst({
+          where: { id: target.id, deletedAt: null, department: { deletedAt: null } },
           select: { propertyId: true },
         });
         if (department && (await addProperty(department.propertyId))) {

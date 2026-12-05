@@ -32,5 +32,18 @@
     "intro": "The password of your account was changed on {when}. Other devices have been signed out.",
     "action": "Reset your password",
     "ignore": "If you did not do this, reset your password immediately and inform your administrator."
+  },
+  "emailChange": {
+    "subject": "Confirm your new e-mail address for {portalName}",
+    "intro": "A change of the e-mail address of your {portalName} account to this address was requested.",
+    "detail": "Your account keeps its current address until you confirm the new one. After the change, sign in again on all your devices.",
+    "action": "Confirm the new address",
+    "expiry": "The link is valid for {hours, plural, one {# hour} other {# hours}} and can be used once.",
+    "ignore": "If you did not expect this e-mail, ignore it; nothing changes."
+  },
+  "emailChanged": {
+    "subject": "The e-mail address of your {portalName} account was changed",
+    "intro": "On {when} the e-mail address of your account was changed to {newEmail}. You were signed out on all devices.",
+    "ignore": "If you did not ask for this, contact your administrator immediately."
   }
 }

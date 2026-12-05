@@ -16,7 +16,8 @@ export function safeReturnTo(value: string | null | undefined): string {
 }
 
 /** Why the user was sent to the login page (shown as a notice). */
-export type LoginReason = 'expired' | 'signedOut' | 'passwordReset' | 'invitationAccepted';
+export type LoginReason =
+  'expired' | 'signedOut' | 'passwordReset' | 'invitationAccepted' | 'emailChanged';
 
 /**
  * Builds the login URL that returns to `returnTo` afterwards.

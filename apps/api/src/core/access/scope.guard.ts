@@ -83,8 +83,9 @@ export class ScopeGuard implements CanActivate {
       }
       throw notFound(ENTITY_NAMES[options.entity], id as string);
     }
-    // Field rules apply to the addressed entity itself, not to a parent named in a body.
-    if (mode === 'write' && location === 'param') {
+    // Field rules apply to a PATCH of the addressed entity itself: not to a parent named in
+    // a body, nor to sub-resources such as `PUT /properties/:id/departments`.
+    if (request.method === 'PATCH' && location === 'param') {
       this.access.assertEditableFields(user, options.entity, request.body);
     }
     return true;

@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import {
@@ -17,17 +18,20 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { type Property, type Paginated } from '@portal/shared';
+import { type Paginated, type Property, type PropertyDepartmentList } from '@portal/shared';
 import { CurrentUser, ManagedScope, Roles } from '../../common/auth/auth.decorators.js';
 import { type AuthenticatedUser } from '../../common/auth/authenticated-user.js';
 import { ApiErrors } from '../../common/swagger/api-errors.decorator.js';
 import { PropertiesService } from './properties.service.js';
+import { PropertyDepartmentsService } from './property-departments.service.js';
 import {
   CreatePropertyDto,
   PropertyDto,
   PropertyPageDto,
   IdParamDto,
   ListPropertiesQueryDto,
+  PropertyDepartmentListDto,
+  ReplacePropertyDepartmentsDto,
   UpdatePropertyDto,
 } from './org.dto.js';
 
@@ -37,7 +41,40 @@ import {
 @Roles('SUPER_ADMIN')
 @Controller('properties')
 export class PropertiesController {
-  constructor(private readonly properties: PropertiesService) {}
+  constructor(
+    private readonly properties: PropertiesService,
+    private readonly departments: PropertyDepartmentsService,
+  ) {}
+
+  /** Departments assigned to a property (Phase 6a). */
+  @Get(':id/departments')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  @ManagedScope('PROPERTY', 'param:id')
+  @ApiOperation({ summary: 'List the departments of a property' })
+  @ApiOkResponse({ type: PropertyDepartmentListDto })
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  listDepartments(@Param() { id }: IdParamDto): Promise<PropertyDepartmentList> {
+    return this.departments.list(id);
+  }
+
+  /** Replaces the catalog departments assigned to a property (Phase 6a). */
+  @Put(':id/departments')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  @ManagedScope('PROPERTY', 'param:id')
+  @ApiOperation({
+    summary: 'Replace the departments of a property',
+    description:
+      'Errors: ORG_PROPERTY_DEPARTMENT_INVALID (422), ORG_UNIT_HAS_CHILDREN (409, members ' +
+      'in a department being removed), ORG_PARENT_INACTIVE (409, adding to an inactive property).',
+  })
+  @ApiOkResponse({ type: PropertyDepartmentListDto })
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT, HttpStatus.UNPROCESSABLE_ENTITY)
+  replaceDepartments(
+    @Param() { id }: IdParamDto,
+    @Body() body: ReplacePropertyDepartmentsDto,
+  ): Promise<PropertyDepartmentList> {
+    return this.departments.replace(id, body);
+  }
 
   /** Lists properties. */
   @Get()

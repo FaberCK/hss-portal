@@ -36,6 +36,7 @@ export class MeService {
     return {
       id: user.id,
       email: user.email,
+      eid: user.eid,
       firstName: user.firstName,
       lastName: user.lastName,
       phone: user.phone,

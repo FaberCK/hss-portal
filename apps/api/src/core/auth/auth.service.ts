@@ -4,6 +4,7 @@ import {
   AuditAction,
   type ChangePasswordInput,
   ErrorCode,
+  isEmailLogin,
   type LoginInput,
   type SetPasswordWithTokenInput,
 } from '@portal/shared';
@@ -38,13 +39,22 @@ const RESET_MAILS_PER_EMAIL = 3;
 const PASSWORD_CHANGES_PER_USER = 10;
 
 /**
- * Counter of failed sign-ins for an e-mail. Keyed by a hash so Redis never holds
- * addresses, and kept for unknown e-mails too: an unknown address locks exactly like a
- * real one, so lockout responses do not reveal which accounts exist.
- * @param email Normalized e-mail.
+ * Counter of failed sign-ins. Keyed by a hash so Redis never holds addresses or EIDs.
+ * Unknown login names get a counter of their own: they lock exactly like real ones, so
+ * lockout responses do not reveal which accounts exist.
+ * @param subject Normalized login name, or `user:<id>` (see {@link accountFailureKey}).
  */
-export function loginFailureKey(email: string): string {
-  return `login:fail:${createHash('sha256').update(email).digest('hex')}`;
+export function loginFailureKey(subject: string): string {
+  return `login:fail:${createHash('sha256').update(subject).digest('hex')}`;
+}
+
+/**
+ * Failure counter of an existing account, shared by both its login names (e-mail and
+ * EID, Phase 6a), so alternating them does not double the allowed attempts.
+ * @param userId Account id.
+ */
+export function accountFailureKey(userId: string): string {
+  return loginFailureKey(`user:${userId}`);
 }
 
 /**
@@ -80,18 +90,23 @@ export class AuthService {
 
   /**
    * Signs a user in and starts a session.
-   * @param input E-mail (normalized by the schema) and password.
+   * @param input Login name (e-mail or EID, normalized by the schema) and password.
    */
   async login(input: LoginInput): Promise<IssuedTokens> {
     const { loginPerIp, loginPerAccount, windowSeconds } = this.config.rateLimit;
     const ip = getRequestContext()?.ip ?? 'unknown';
     await this.rateLimiter.consume(`login:ip:${ip}`, loginPerIp, windowSeconds);
 
-    const failureKey = loginFailureKey(input.email);
+    // The login name is an e-mail address when it contains "@", otherwise an EID; the two
+    // never overlap because EIDs cannot contain "@" (plan.md Phase 6a).
     const user = await this.prisma.user.findFirst({
-      where: { email: input.email, deletedAt: null },
+      where: {
+        ...(isEmailLogin(input.login) ? { email: input.login } : { eid: input.login }),
+        deletedAt: null,
+      },
       include: { organization: { select: { defaultLocale: true, defaultTimezone: true } } },
     });
+    const failureKey = user ? accountFailureKey(user.id) : loginFailureKey(input.login);
 
     // Locked: refuse before checking the password, otherwise guessing could continue.
     const now = new Date();
@@ -129,7 +144,7 @@ export class AuthService {
           action: AuditAction.AUTH_LOGIN_FAILED,
           entityType: 'USER',
           entityId: user?.id ?? null,
-          after: { email: input.email, reason: user ? 'WRONG_PASSWORD' : 'UNKNOWN_EMAIL' },
+          after: { login: input.login, reason: user ? 'WRONG_PASSWORD' : 'UNKNOWN_LOGIN' },
         });
       });
       if (user && count === loginPerAccount) await this.lockAccount(user, count);
@@ -142,7 +157,7 @@ export class AuthService {
         action: AuditAction.AUTH_LOGIN_FAILED,
         entityType: 'USER',
         entityId: user!.id,
-        after: { email: input.email, reason: 'DISABLED' },
+        after: { login: input.login, reason: 'DISABLED' },
       });
       throw new AppException(
         HttpStatus.FORBIDDEN,
@@ -332,7 +347,7 @@ export class AuthService {
         after: { revokedTokens: revoked, unlocked: user.status === 'LOCKED' },
       });
     });
-    await this.rateLimiter.reset(loginFailureKey(user.email));
+    await this.rateLimiter.reset(accountFailureKey(user.id));
     this.notifyPasswordChanged(user, now);
   }
 

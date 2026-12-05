@@ -2,6 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  eidSchema,
   emailSchema,
   globalRoleSchema,
   personNameSchema,
@@ -34,6 +35,7 @@ import { useErrorMessage } from '@/lib/use-error-message';
 
 const schema = z.object({
   email: emailSchema,
+  eid: eidSchema,
   firstName: personNameSchema,
   lastName: personNameSchema,
   phone: z.union([
@@ -75,6 +77,7 @@ export function UserCreate() {
     resolver: zodResolver(schema),
     values: {
       email: '',
+      eid: '',
       firstName: '',
       lastName: '',
       phone: '',
@@ -95,6 +98,7 @@ export function UserCreate() {
     mutationFn: (values: Output): Promise<User> => {
       const body: CreateUserInput = {
         email: values.email,
+        eid: values.eid,
         firstName: values.firstName,
         lastName: values.lastName,
         phone: values.phone === '' ? null : values.phone,
@@ -105,7 +109,7 @@ export function UserCreate() {
             : values.organizationId,
         locale: values.locale === '' ? null : (values.locale as CreateUserInput['locale']),
         memberships: values.departmentId
-          ? [{ departmentId: values.departmentId, isPrimary: true }]
+          ? [{ propertyDepartmentId: values.departmentId, isPrimary: true }]
           : undefined,
       };
       return unwrap(api.POST('/api/v1/users', { body }));
@@ -153,6 +157,15 @@ export function UserCreate() {
             autoComplete="off"
             error={errors.email}
             {...form.register('email')}
+          />
+          <FormField
+            label={t('form.eid')}
+            hint={t('form.eidHint')}
+            autoComplete="off"
+            className="uppercase"
+            maxLength={10}
+            error={errors.eid}
+            {...form.register('eid')}
           />
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField

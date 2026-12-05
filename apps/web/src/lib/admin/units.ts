@@ -10,6 +10,10 @@ export interface UnitInfo {
   organizationId: string;
   /** Set for departments and properties. */
   propertyId?: string;
+  /** Departments: the catalog department (the `id` is the department at the property). */
+  departmentId?: string;
+  /** HUBs: their properties. */
+  propertyIds?: string[];
   /** Names from the division down to the unit (e.g. "North > Hotel A > Kitchen"). */
   path: string[];
 }
@@ -77,6 +81,7 @@ export function indexTree(tree: OrgTree | undefined): UnitIndex {
             ...base,
             type: 'DEPARTMENT',
             id: department.id,
+            departmentId: department.departmentId,
             name: department.name,
             code: department.code,
             status: department.status,
@@ -94,11 +99,41 @@ export function indexTree(tree: OrgTree | undefined): UnitIndex {
         name: hub.name,
         code: hub.code,
         status: hub.status,
+        propertyIds: hub.propertyIds,
         path: [hub.name],
       });
     }
   }
   return { byId, byType };
+}
+
+/** A catalog department as offered in filters: one entry however many properties use it. */
+export interface CatalogDepartmentOption {
+  departmentId: string;
+  name: string;
+  code: string;
+}
+
+/**
+ * Catalog departments used by the properties in the index (optionally one property),
+ * by name. The index only holds the caller's part of the tree.
+ * @param units Indexed tree.
+ * @param propertyId Only departments of this property.
+ */
+export function catalogDepartments(
+  units: UnitIndex,
+  propertyId?: string,
+): CatalogDepartmentOption[] {
+  const byId = new Map<string, CatalogDepartmentOption>();
+  for (const unit of units.byType.DEPARTMENT) {
+    if (!unit.departmentId || (propertyId && unit.propertyId !== propertyId)) continue;
+    byId.set(unit.departmentId, {
+      departmentId: unit.departmentId,
+      name: unit.name,
+      code: unit.code,
+    });
+  }
+  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /**

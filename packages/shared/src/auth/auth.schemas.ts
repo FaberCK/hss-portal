@@ -32,10 +32,32 @@ export const linkTokenSchema = z
   .max(200)
   .regex(/^[A-Za-z0-9_-]+$/, 'invalid token format');
 
+/**
+ * Login name typed at sign-in (Phase 6a): an e-mail address (contains `@`) or an EID.
+ * Normalized here the way each is stored (e-mail lower-cased, EID upper-cased); its
+ * format is not validated further, so a wrong value is just "invalid credentials".
+ */
+export const loginIdentifierSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(254)
+  .transform((value) => (value.includes('@') ? value.toLowerCase() : value.toUpperCase()));
+
+/** Whether a normalized login identifier is an e-mail address (else an EID). */
+export function isEmailLogin(login: string): boolean {
+  return login.includes('@');
+}
+
 /** Body of `POST /auth/login`. */
-export const loginSchema = z.object({ email: emailSchema, password: anyPasswordSchema });
+export const loginSchema = z.object({ login: loginIdentifierSchema, password: anyPasswordSchema });
 /** Body of `POST /auth/login`. */
 export type LoginInput = z.infer<typeof loginSchema>;
+
+/** Body of `POST /auth/confirm-email-change`. */
+export const confirmEmailChangeSchema = z.object({ token: linkTokenSchema });
+/** Body of `POST /auth/confirm-email-change`. */
+export type ConfirmEmailChangeInput = z.infer<typeof confirmEmailChangeSchema>;
 
 /** Body of `POST /auth/forgot-password`. */
 export const forgotPasswordSchema = z.object({ email: emailSchema });

@@ -22,7 +22,9 @@ import {
   orgTreeQuerySchema,
   orgTreeSchema,
   paginatedSchema,
+  propertyDepartmentListSchema,
   replaceHubPropertiesSchema,
+  replacePropertyDepartmentsSchema,
   updateDepartmentSchema,
   updateDivisionSchema,
   updatePropertySchema,
@@ -80,6 +82,13 @@ export class ListDepartmentsQueryDto extends createZodDto(listDepartmentsQuerySc
 export class DepartmentDto extends createZodDto(departmentSchema, 'output') {}
 /** Page of departments. */
 export class DepartmentPageDto extends createZodDto(paginatedSchema(departmentSchema), 'output') {}
+/** Body of `PUT /properties/:id/departments`. */
+export class ReplacePropertyDepartmentsDto extends createZodDto(replacePropertyDepartmentsSchema) {}
+/** Response of `GET`/`PUT /properties/:id/departments`. */
+export class PropertyDepartmentListDto extends createZodDto(
+  propertyDepartmentListSchema,
+  'output',
+) {}
 
 /** Body of `POST /hubs`. */
 export class CreateHubDto extends createZodDto(createHubSchema) {}

@@ -12,21 +12,31 @@ import { PrismaService, type PrismaTx } from '../../prisma/prisma.service.js';
 import { type AccessScope, AccessService } from '../access/access.service.js';
 import { AuditService } from '../audit/audit.service.js';
 
-/** Department row as locked by {@link MembershipsService.replaceInTx}. */
+/**
+ * Department at a property as locked by {@link MembershipsService.replaceInTx}. `status`
+ * is the catalog department's; `usable` is false when the assignment, its catalog
+ * department or its property is deleted.
+ */
 interface LockedDepartment {
   id: string;
   propertyId: string;
   organizationId: string;
   status: string;
-  deletedAt: Date | null;
+  propertyStatus: string;
+  usable: boolean;
 }
+
+/** Relation loaded with every membership row. */
+const MEMBERSHIP_INCLUDE = {
+  propertyDepartment: { select: { propertyId: true, departmentId: true } },
+} as const;
 
 /** Membership snapshot used in audit entries and responses. */
 interface MembershipRow {
-  departmentId: string;
+  propertyDepartmentId: string;
   isPrimary: boolean;
   position: string | null;
-  department: { propertyId: string };
+  propertyDepartment: { propertyId: string; departmentId: string };
 }
 
 /**
@@ -36,9 +46,11 @@ interface MembershipRow {
  * partial view: they see and replace only memberships in departments of their own
  * properties; memberships elsewhere are invisible to them and kept as they are.
  *
- * Integrity: the user row and every requested department row are locked for the
- * transaction. Deleting a department also locks its row and refuses while memberships
- * exist, so a membership can never point at a deleted department.
+ * A membership is in a department at a property (`property_departments`, Phase 6a).
+ *
+ * Integrity: the user row and every requested assignment row are locked for the
+ * transaction. Removing a department from a property also locks the assignment and
+ * refuses while memberships exist, so a membership never points at a removed one.
  */
 @Injectable()
 export class MembershipsService {
@@ -59,7 +71,7 @@ export class MembershipsService {
     const scope = await this.access.scopeOf(actor);
     const rows = await this.prisma.userDepartmentMembership.findMany({
       where: { AND: [{ userId }, this.access.membershipWhere(scope)] },
-      include: { department: { select: { propertyId: true } } },
+      include: MEMBERSHIP_INCLUDE,
       orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
     });
     return { items: rows.map(toMembership) };
@@ -84,10 +96,11 @@ export class MembershipsService {
   /**
    * Core of {@link replace}, reusable inside another transaction (user creation).
    *
-   * A requested department is refused if it is missing or deleted, belongs to another
-   * organization than the user, lies outside the caller's scope, or is inactive and not
-   * already a membership (inactive departments may keep members but take no new ones,
-   * as with HUB properties). Setting a primary clears every other primary of the user,
+   * A requested department is refused if it is missing or removed from its property (or
+   * the catalog department or property is deleted), belongs to another organization
+   * than the user, lies outside the caller's scope, or is not already a membership while
+   * its catalog department or property is inactive (inactive units may keep members but
+   * take no new ones, as with HUB properties). Setting a primary clears every other primary of the user,
    * including ones the caller cannot see: the flag is about the user, not the property.
    * @param tx Transaction client.
    * @param userId Target user.
@@ -105,22 +118,28 @@ export class MembershipsService {
       WHERE id = ${userId}::uuid AND deleted_at IS NULL FOR UPDATE`;
     if (!user) throw notFound('User', userId);
 
-    const requestedIds = memberships.map((m) => m.departmentId);
+    const requestedIds = memberships.map((m) => m.propertyDepartmentId);
     const departments =
       requestedIds.length === 0
         ? []
         : await tx.$queryRaw<LockedDepartment[]>`
-            SELECT id, property_id AS "propertyId", organization_id AS "organizationId",
-                   status::text AS status, deleted_at AS "deletedAt"
-            FROM departments WHERE id = ANY(${requestedIds}::uuid[]) FOR UPDATE`;
+            SELECT pd.id, pd.property_id AS "propertyId", pd.organization_id AS "organizationId",
+                   d.status::text AS status, p.status::text AS "propertyStatus",
+                   (pd.deleted_at IS NULL AND d.deleted_at IS NULL AND p.deleted_at IS NULL)
+                     AS usable
+            FROM property_departments pd
+            JOIN departments d ON d.id = pd.department_id
+            JOIN properties p ON p.id = pd.property_id
+            WHERE pd.id = ANY(${requestedIds}::uuid[])
+            ORDER BY pd.id FOR UPDATE OF pd`;
     const byId = new Map(departments.map((d) => [d.id, d]));
 
     const current = await tx.userDepartmentMembership.findMany({
       where: { userId },
-      include: { department: { select: { propertyId: true } } },
-      orderBy: { departmentId: 'asc' },
+      include: MEMBERSHIP_INCLUDE,
+      orderBy: { propertyDepartmentId: 'asc' },
     });
-    const currentIds = new Set(current.map((m) => m.departmentId));
+    const currentIds = new Set(current.map((m) => m.propertyDepartmentId));
     const inScope = (propertyId: string): boolean =>
       scope.all || scope.propertyIds.includes(propertyId);
 
@@ -128,46 +147,51 @@ export class MembershipsService {
       const department = byId.get(id);
       return (
         !department ||
-        department.deletedAt !== null ||
+        !department.usable ||
         department.organizationId !== user.organizationId ||
         !inScope(department.propertyId) ||
-        (!currentIds.has(id) && department.status !== 'ACTIVE')
+        (!currentIds.has(id) &&
+          (department.status !== 'ACTIVE' || department.propertyStatus !== 'ACTIVE'))
       );
     });
     if (invalid.length > 0) {
       throw unprocessable(ErrorCode.USER_MEMBERSHIP_INVALID, 'Some departments cannot be used', {
-        departmentIds: invalid,
+        propertyDepartmentIds: invalid,
       });
     }
 
     const requested = new Set(requestedIds);
     const removed = current
-      .filter((m) => inScope(m.department.propertyId) && !requested.has(m.departmentId))
-      .map((m) => m.departmentId);
+      .filter(
+        (m) => inScope(m.propertyDepartment.propertyId) && !requested.has(m.propertyDepartmentId),
+      )
+      .map((m) => m.propertyDepartmentId);
     if (removed.length > 0) {
       await tx.userDepartmentMembership.deleteMany({
-        where: { userId, departmentId: { in: removed } },
+        where: { userId, propertyDepartmentId: { in: removed } },
       });
     }
     if (memberships.some((m) => m.isPrimary)) {
       await tx.userDepartmentMembership.updateMany({
-        where: { userId, departmentId: { notIn: requestedIds } },
+        where: { userId, propertyDepartmentId: { notIn: requestedIds } },
         data: { isPrimary: false },
       });
     }
     for (const m of memberships) {
       const data = { isPrimary: m.isPrimary, position: m.position ?? null };
       await tx.userDepartmentMembership.upsert({
-        where: { userId_departmentId: { userId, departmentId: m.departmentId } },
-        create: { userId, departmentId: m.departmentId, ...data },
+        where: {
+          userId_propertyDepartmentId: { userId, propertyDepartmentId: m.propertyDepartmentId },
+        },
+        create: { userId, propertyDepartmentId: m.propertyDepartmentId, ...data },
         update: data,
       });
     }
 
     const after = await tx.userDepartmentMembership.findMany({
       where: { userId },
-      include: { department: { select: { propertyId: true } } },
-      orderBy: { departmentId: 'asc' },
+      include: MEMBERSHIP_INCLUDE,
+      orderBy: { propertyDepartmentId: 'asc' },
     });
     const beforeSnapshot = current.map(toMembership);
     const afterSnapshot = after.map(toMembership);
@@ -190,8 +214,9 @@ export class MembershipsService {
 /** Maps a membership row to its API shape. */
 function toMembership(row: MembershipRow) {
   return {
-    departmentId: row.departmentId,
-    propertyId: row.department.propertyId,
+    propertyDepartmentId: row.propertyDepartmentId,
+    departmentId: row.propertyDepartment.departmentId,
+    propertyId: row.propertyDepartment.propertyId,
     isPrimary: row.isPrimary,
     position: row.position,
   };

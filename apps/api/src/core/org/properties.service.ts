@@ -13,7 +13,6 @@ import {
 } from './org.dto.js';
 import {
   assertCodeFree,
-  assertNoActiveChildren,
   assertNoChildren,
   isTransition,
   lockActiveParent,
@@ -105,13 +104,6 @@ export class PropertiesService {
           input.code,
         );
       }
-      if (isTransition(locked.status, input.status, 'INACTIVE')) {
-        assertNoActiveChildren({
-          departments: await tx.department.count({
-            where: { propertyId: id, deletedAt: null, status: 'ACTIVE' },
-          }),
-        });
-      }
       if (isTransition(locked.status, input.status, 'ACTIVE')) {
         await lockActiveParent(tx, 'divisions', before.divisionId, 'Division');
       }
@@ -139,7 +131,9 @@ export class PropertiesService {
     await this.prisma.$transaction(async (tx) => {
       await lockExistingUnit(tx, 'properties', id, 'Property');
       assertNoChildren({
-        departments: await tx.department.count({ where: { propertyId: id, deletedAt: null } }),
+        departments: await tx.propertyDepartment.count({
+          where: { propertyId: id, deletedAt: null },
+        }),
       });
 
       const before = await tx.property.findUniqueOrThrow({

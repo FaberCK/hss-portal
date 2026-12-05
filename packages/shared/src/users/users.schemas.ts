@@ -23,6 +23,24 @@ const MAX_EMAIL_LENGTH = 254;
 /** E-mail address, normalized (trimmed, lower-cased) so it can be compared directly. */
 export const emailSchema = z.string().trim().toLowerCase().max(MAX_EMAIL_LENGTH).pipe(z.email());
 
+/** Shortest EID (plan.md Phase 6a). */
+export const EID_MIN_LENGTH = 5;
+/** Longest EID (plan.md Phase 6a). */
+export const EID_MAX_LENGTH = 10;
+
+/**
+ * Employee ID, the second login name (Phase 6a). Normalized to upper case so uniqueness
+ * is case-insensitive; never contains `@`, so a login identifier is either an e-mail
+ * address or an EID, never ambiguous.
+ */
+export const eidSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .min(EID_MIN_LENGTH)
+  .max(EID_MAX_LENGTH)
+  .regex(/^[A-Z0-9-]+$/, 'letters, digits and "-" only');
+
 /** First or last name. */
 export const personNameSchema = z.string().trim().min(1).max(100);
 
@@ -40,9 +58,12 @@ export const preferredLocaleSchema = z.enum(SUPPORTED_LOCALES).nullable();
 /** Preferred time zone; null means "use the organization default". */
 export const preferredTimeZoneSchema = timeZoneSchema.nullable();
 
-/** One department membership in a request. */
+/**
+ * One department membership in a request. `propertyDepartmentId` is a department at a
+ * property (the `id` of a department node in `GET /org/tree`), not a catalog department.
+ */
 export const membershipInputSchema = z.object({
-  departmentId: idSchema,
+  propertyDepartmentId: idSchema,
   isPrimary: z.boolean().default(false),
   position: z.string().trim().max(200).nullable().optional(),
 });
@@ -54,7 +75,7 @@ const membershipListSchema = z
   .array(membershipInputSchema)
   .max(100)
   .refine(
-    (items) => new Set(items.map((m) => m.departmentId)).size === items.length,
+    (items) => new Set(items.map((m) => m.propertyDepartmentId)).size === items.length,
     'department ids must be unique',
   )
   .refine((items) => items.filter((m) => m.isPrimary).length <= 1, 'at most one primary');
@@ -69,6 +90,9 @@ export type ReplaceMembershipsInput = z.infer<typeof replaceMembershipsSchema>;
 
 /** A membership as returned by the API. */
 export const membershipSchema = z.object({
+  /** The department at a property. */
+  propertyDepartmentId: idSchema,
+  /** The catalog department. */
   departmentId: idSchema,
   propertyId: idSchema,
   isPrimary: z.boolean(),
@@ -86,6 +110,7 @@ export type MembershipList = z.infer<typeof membershipListResponseSchema>;
 export const createUserSchema = z
   .object({
     email: emailSchema,
+    eid: eidSchema,
     firstName: personNameSchema,
     lastName: personNameSchema,
     phone: phoneSchema.optional(),
@@ -110,11 +135,12 @@ export const createUserSchema = z
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 
 /**
- * Body of `PATCH /users/:id`. The e-mail and the organization are not editable here:
- * the e-mail is the login name, and moving a user between organizations would change
- * their access silently (docs/ideas.md).
+ * Body of `PATCH /users/:id`. The e-mail changes only through a confirmed request
+ * (`POST /users/:id/email-change`); the organization is fixed, because moving a user
+ * between organizations would change their access silently (docs/ideas.md).
  */
 export const updateUserSchema = z.object({
+  eid: eidSchema.optional(),
   firstName: personNameSchema.optional(),
   lastName: personNameSchema.optional(),
   phone: phoneSchema.optional(),
@@ -132,9 +158,11 @@ export const listUsersQuerySchema = listQuerySchema.extend({
   organizationId: idSchema.optional(),
   /** Users with a membership in a live department of this property. */
   propertyId: idSchema.optional(),
-  /** Users with a membership in this department. */
+  /** Users with a membership in this catalog department (at any property, or at `propertyId`). */
   departmentId: idSchema.optional(),
-  sort: z.enum(['lastName', 'email', 'createdAt', 'lastLoginAt']).default('lastName'),
+  /** Only accounts without an EID (`true`), e.g. to complete accounts from before Phase 6a. */
+  missingEid: z.stringbool().optional(),
+  sort: z.enum(['lastName', 'email', 'eid', 'createdAt', 'lastLoginAt']).default('lastName'),
 });
 /** Query of `GET /users`. */
 export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
@@ -143,6 +171,8 @@ export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
 export const userSchema = z.object({
   id: idSchema,
   email: z.string(),
+  /** Null only for accounts created before Phase 6a until an administrator sets it. */
+  eid: z.string().nullable(),
   firstName: z.string(),
   lastName: z.string(),
   phone: z.string().nullable(),
@@ -179,6 +209,7 @@ export type UpdateMeInput = z.infer<typeof updateMeSchema>;
 export const meSchema = z.object({
   id: idSchema,
   email: z.string(),
+  eid: z.string().nullable(),
   firstName: z.string(),
   lastName: z.string(),
   phone: z.string().nullable(),
@@ -193,3 +224,30 @@ export const meSchema = z.object({
 });
 /** The signed-in user's profile. */
 export type Me = z.infer<typeof meSchema>;
+
+/**
+ * Body of `POST /me/email-change`. The current password is required, so a stolen session
+ * alone cannot move the account to another address (and then reset the password).
+ */
+export const requestOwnEmailChangeSchema = z.object({
+  newEmail: emailSchema,
+  currentPassword: z.string().min(1).max(128),
+});
+/** Body of `POST /me/email-change`. */
+export type RequestOwnEmailChangeInput = z.infer<typeof requestOwnEmailChangeSchema>;
+
+/** Body of `POST /users/:id/email-change` (administrators). */
+export const requestEmailChangeSchema = z.object({ newEmail: emailSchema });
+/** Body of `POST /users/:id/email-change`. */
+export type RequestEmailChangeInput = z.infer<typeof requestEmailChangeSchema>;
+
+/**
+ * Response of an e-mail change request: the address the confirmation link was sent to and
+ * when the link expires. The account keeps its current address until the link is opened.
+ */
+export const emailChangeRequestedSchema = z.object({
+  pendingEmail: z.string(),
+  expiresAt: z.iso.datetime(),
+});
+/** Response of an e-mail change request. */
+export type EmailChangeRequested = z.infer<typeof emailChangeRequestedSchema>;

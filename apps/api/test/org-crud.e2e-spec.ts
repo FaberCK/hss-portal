@@ -69,14 +69,14 @@ describe('Org units CRUD (e2e)', () => {
     },
     {
       path: 'departments',
-      create: (ids) => ({ propertyId: ids.property, code: 'it', name: 'IT' }),
+      create: (ids) => ({ organizationId: ids.organization, code: 'it', name: 'IT' }),
       expectOnCreate: (ids) => ({
         code: 'IT',
-        propertyId: ids.property,
         organizationId: ids.organization,
+        propertyIds: [],
       }),
       update: { name: 'Information Technology' },
-      listFilter: (ids) => `propertyId=${ids.property}`,
+      listFilter: (ids) => `organizationId=${ids.organization}`,
     },
     {
       path: 'hubs',
@@ -129,14 +129,14 @@ describe('Org units CRUD (e2e)', () => {
   });
 
   it('soft delete keeps the row with deleted_at set', async () => {
-    const { department } = await fx.chain();
+    const department = await fx.catalogDepartment((await fx.organization()).id);
     await t.http().delete(`${V1}/departments/${department.id}`).expect(204);
     const row = await t.prisma.department.findUnique({ where: { id: department.id } });
     expect(row?.deletedAt).toBeInstanceOf(Date);
   });
 
   it('second delete of the same unit is a 404', async () => {
-    const { department } = await fx.chain();
+    const department = await fx.catalogDepartment((await fx.organization()).id);
     await t.http().delete(`${V1}/departments/${department.id}`).expect(204);
     const res = await t.http().delete(`${V1}/departments/${department.id}`).expect(404);
     expect(res.body.code).toBe('NOT_FOUND');

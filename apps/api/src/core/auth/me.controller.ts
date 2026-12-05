@@ -1,12 +1,23 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch } from '@nestjs/common';
 import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import {
+  ApiAcceptedResponse,
   ApiCookieAuth,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { type Me, type MeAccess, type Session } from '@portal/shared';
+import { type EmailChangeRequested, type Me, type MeAccess, type Session } from '@portal/shared';
 import {
   AllowPendingPasswordChange,
   CurrentUser,
@@ -17,7 +28,14 @@ import { ApiErrors } from '../../common/swagger/api-errors.decorator.js';
 import { AccessService } from '../access/access.service.js';
 import { IdParamDto } from '../org/org.dto.js';
 import { MeAccessDto } from '../subsystems/subsystems.dto.js';
-import { MeDto, SessionListDto, UpdateMeDto } from '../users/users.dto.js';
+import {
+  EmailChangeRequestedDto,
+  MeDto,
+  RequestOwnEmailChangeDto,
+  SessionListDto,
+  UpdateMeDto,
+} from '../users/users.dto.js';
+import { EmailChangeService } from './email-change.service.js';
 import { MeService } from './me.service.js';
 
 /** The signed-in user's profile and devices; open to every role. */
@@ -30,7 +48,25 @@ export class MeController {
   constructor(
     private readonly me: MeService,
     private readonly access: AccessService,
+    private readonly emailChange: EmailChangeService,
   ) {}
+
+  /** Requests a new e-mail address; it applies once the link sent there is opened. */
+  @Post('email-change')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: 'Request a change of the own e-mail address',
+    description:
+      'Sends a confirmation link to the new address. Errors: AUTH_CURRENT_PASSWORD_INVALID (400), USER_EMAIL_UNCHANGED (422), USER_EMAIL_TAKEN (409), SERVICE_UNAVAILABLE (503, mail).',
+  })
+  @ApiAcceptedResponse({ type: EmailChangeRequestedDto })
+  @ApiErrors(HttpStatus.CONFLICT, HttpStatus.UNPROCESSABLE_ENTITY)
+  requestEmailChange(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: RequestOwnEmailChangeDto,
+  ): Promise<EmailChangeRequested> {
+    return this.emailChange.requestOwn(user, body.newEmail, body.currentPassword);
+  }
 
   /** Returns the own profile. */
   @Get()

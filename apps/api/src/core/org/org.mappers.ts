@@ -59,12 +59,14 @@ export function toPropertyDto(row: Property): PropertyResponse {
   };
 }
 
-/** Converts a department row. */
-export function toDepartmentDto(row: Department): DepartmentResponse {
+/** Converts a catalog department row with the properties it is assigned to. */
+export function toDepartmentDto(
+  row: Department & { assignments: { propertyId: string }[] },
+): DepartmentResponse {
   return {
     id: row.id,
     organizationId: row.organizationId,
-    propertyId: row.propertyId,
+    propertyIds: row.assignments.map((a) => a.propertyId).sort(),
     name: row.name,
     code: row.code,
     status: row.status,

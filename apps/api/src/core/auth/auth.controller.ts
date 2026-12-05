@@ -21,6 +21,7 @@ import { APP_CONFIG } from '../../config/config.module.js';
 import { type AppConfig } from '../../config/env.js';
 import {
   ChangePasswordDto,
+  ConfirmEmailChangeDto,
   ForgotPasswordDto,
   LoginDto,
   MeDto,
@@ -29,6 +30,7 @@ import {
 import { MeService } from './me.service.js';
 import { clearAuthCookies, readCookie, REFRESH_COOKIE, setAuthCookies } from './auth-cookies.js';
 import { AuthService } from './auth.service.js';
+import { EmailChangeService } from './email-change.service.js';
 
 /**
  * Sign-in, sessions and credentials (plan.md sections 8 and 10). Tokens travel only in
@@ -42,6 +44,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly me: MeService,
+    private readonly emailChange: EmailChangeService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -164,6 +167,21 @@ export class AuthController {
   @ApiErrors(HttpStatus.UNPROCESSABLE_ENTITY)
   async acceptInvitation(@Body() body: SetPasswordWithTokenDto): Promise<void> {
     await this.auth.acceptInvitation(body);
+  }
+
+  /** Confirms a new e-mail address with the token from the link sent to it (Phase 6a). */
+  @Post('confirm-email-change')
+  @Public()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Confirm an e-mail address change',
+    description:
+      'Changes the address and signs the user out everywhere. Errors: AUTH_LINK_INVALID (400), USER_EMAIL_TAKEN (409).',
+  })
+  @ApiNoContentResponse()
+  @ApiErrors(HttpStatus.CONFLICT)
+  async confirmEmailChange(@Body() body: ConfirmEmailChangeDto): Promise<void> {
+    await this.emailChange.confirm(body.token);
   }
 
   /** Changes the own password. */

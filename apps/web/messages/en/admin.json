@@ -5,7 +5,8 @@
     "hubs": "HUBs",
     "users": "Users",
     "subsystems": "Modules",
-    "audit": "Audit log"
+    "audit": "Audit log",
+    "departments": "Departments"
   },
   "noAccess": {
     "title": "No access",
@@ -75,8 +76,7 @@
     },
     "addIn": {
       "DIVISION": "Add division to {parent}",
-      "PROPERTY": "Add property to {parent}",
-      "DEPARTMENT": "Add department to {parent}"
+      "PROPERTY": "Add property to {parent}"
     }
   },
   "structure": {
@@ -103,18 +103,20 @@
     "filters": {
       "label": "Filter users",
       "search": "Search",
-      "searchPlaceholder": "Name or e-mail",
+      "searchPlaceholder": "Name, e-mail or EID",
       "status": "Status",
       "role": "Role",
       "property": "Property",
-      "department": "Department"
+      "department": "Department",
+      "missingEid": "Without EID"
     },
     "columns": {
       "name": "Name",
       "email": "E-mail",
       "role": "Role",
       "status": "Status",
-      "lastLogin": "Last sign-in"
+      "lastLogin": "Last sign-in",
+      "eid": "EID"
     },
     "never": "Never",
     "emptyTitle": "No users found",
@@ -141,17 +143,20 @@
       "departmentHint": "Where the user works. You can add more departments later.",
       "departmentRequired": "Choose a department in one of your properties.",
       "create": "Create and invite",
-      "noDepartment": "No department"
+      "noDepartment": "No department",
+      "eid": "EID",
+      "eidHint": "Employee ID used to sign in: 5 to 10 letters, digits or \"-\"."
     },
     "detail": {
       "back": "All users",
       "detailsTitle": "Account",
-      "detailsDescription": "Name, role and preferences. The e-mail address is the login and cannot be changed.",
+      "detailsDescription": "EID, name, role and preferences. The EID and the e-mail address are both used to sign in.",
       "readOnly": "Only a Super Admin can change this account.",
       "self": "This is your own account. Change your details in your profile.",
       "history": "History in the audit log",
       "lastLogin": "Last sign-in: {date}",
-      "lockedUntil": "Locked until {date}"
+      "lockedUntil": "Locked until {date}",
+      "eidMissing": "This account has no EID yet. Set one to save changes; users sign in with their EID or e-mail."
     },
     "actions": {
       "title": "Account actions",
@@ -173,10 +178,18 @@
       "primary": "Primary",
       "position": "Position",
       "add": "Add department",
-      "addLabel": "Department to add",
+      "addLabel": "Add departments",
       "empty": "No departments.",
       "primaryOf": "Primary department: {name}",
-      "positionOf": "Position in {name}"
+      "positionOf": "Position in {name}",
+      "filterName": "Department name",
+      "filterProperty": "Property",
+      "matching": "{count, plural, =0 {No matching departments} one {# matching department} other {# matching departments}}",
+      "addAllLabel": "All departments of a property or HUB",
+      "addAllNone": "Choose a property or HUB",
+      "properties": "Properties",
+      "hubs": "HUBs",
+      "addAll": "{count, plural, =0 {Add all} one {Add # department} other {Add all # departments}}"
     },
     "scopes": {
       "title": "Admin scope",
@@ -202,7 +215,12 @@
       "chooseUnit": "Choose a unit",
       "grantLabel": "{module}: {role}"
     },
-    "nameFormat": "{lastName}, {firstName}"
+    "nameFormat": "{lastName}, {firstName}",
+    "eidMissing": "No EID",
+    "emailChange": {
+      "title": "E-mail address",
+      "description": "The new address must be confirmed with a link sent to it. The user is then signed out everywhere."
+    }
   },
   "subsystems": {
     "title": "Modules",
@@ -270,7 +288,8 @@
       "property": {
         "created": "Property created",
         "updated": "Property changed",
-        "deleted": "Property deleted"
+        "deleted": "Property deleted",
+        "departments_replaced": "Property departments changed"
       },
       "department": {
         "created": "Department created",
@@ -305,12 +324,32 @@
         "profile_updated": "Profile changed by the user",
         "memberships_replaced": "Departments changed",
         "admin_scopes_replaced": "Admin scope changed",
-        "subsystem_grants_replaced": "Module access changed"
+        "subsystem_grants_replaced": "Module access changed",
+        "email_change_requested": "E-mail change requested",
+        "email_changed": "E-mail address changed"
       },
       "subsystem": {
         "updated": "Module switched",
         "synced": "Module catalog updated"
       }
+    }
+  },
+  "departments": {
+    "title": "Departments",
+    "description": "One list of departments for the whole organization. Properties choose theirs on the structure screen.",
+    "descriptionAdmin": "The departments of your organization. Choose the departments of your properties on the structure screen.",
+    "search": "Search departments",
+    "properties": "Used by",
+    "propertyCount": "{count, plural, =0 {No property} one {# property} other {# properties}}",
+    "deleteDescription": "Only departments no property uses can be deleted. Their history stays in the audit log.",
+    "assign": {
+      "title": "Departments of {name}",
+      "description": "Choose the departments of this property from the organization's list. Departments with members cannot be removed.",
+      "filter": "Filter by name or code",
+      "emptyCatalog": "The organization has no departments yet. A Super Admin adds them on the Departments screen.",
+      "members": "{count, plural, =0 {no members} one {# member} other {# members}}",
+      "open": "Choose the departments of {name}",
+      "button": "Departments"
     }
   }
 }

@@ -5,6 +5,7 @@ const REASONS: readonly LoginReason[] = [
   'expired',
   'signedOut',
   'passwordReset',
+  'emailChanged',
   'invitationAccepted',
 ];
 

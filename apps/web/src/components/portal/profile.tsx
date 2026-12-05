@@ -7,6 +7,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useId, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
+import { EmailChangeForm } from '@/components/email-change-form';
 import { FormField } from '@/components/form-field';
 import { autonym } from '@/components/language-switcher';
 import { ChangePasswordForm } from '@/components/portal/change-password-form';
@@ -73,6 +74,7 @@ function DetailsCard({ me }: { me: Me }) {
       >
         {update.isError ? <Alert tone="error">{errorMessage(update.error)}</Alert> : null}
         {update.isSuccess ? <Alert tone="success">{t('saved')}</Alert> : null}
+        <FormField label={t('eid')} value={me.eid ?? ''} readOnly disabled />
         <FormField label={t('email')} value={me.email} readOnly disabled />
         <FormField
           label={t('firstName')}
@@ -254,7 +256,10 @@ function SessionsCard() {
   );
 }
 
-/** Profile page (plan.md section 11): details, language and time zone, password, devices. */
+/**
+ * Profile page (plan.md section 11): details, language and time zone, e-mail address
+ * (confirmed through the new address, Phase 6a), password, devices.
+ */
 export function Profile({ locales }: { locales: Locale[] }) {
   const t = useTranslations('portal.profile');
   const me = useMe();
@@ -265,6 +270,13 @@ export function Profile({ locales }: { locales: Locale[] }) {
       <h1 className="text-2xl font-bold tracking-tight">{t('title')}</h1>
       <DetailsCard me={me.data} />
       <PreferencesCard me={me.data} locales={locales} />
+      <Card className="flex flex-col gap-4">
+        <div>
+          <CardTitle>{t('emailChange.title')}</CardTitle>
+          <CardDescription>{t('emailChange.description')}</CardDescription>
+        </div>
+        <EmailChangeForm target="own" currentEmail={me.data.email} />
+      </Card>
       <Card className="flex flex-col gap-4">
         <div>
           <CardTitle>{t('password.title')}</CardTitle>

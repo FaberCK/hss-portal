@@ -10,6 +10,7 @@ export function toUserDto(row: UserRow): User {
   return {
     id: row.id,
     email: row.email,
+    eid: row.eid,
     firstName: row.firstName,
     lastName: row.lastName,
     phone: row.phone,

@@ -5,6 +5,7 @@ import { DivisionsController } from './divisions.controller.js';
 import { DivisionsService } from './divisions.service.js';
 import { PropertiesController } from './properties.controller.js';
 import { PropertiesService } from './properties.service.js';
+import { PropertyDepartmentsService } from './property-departments.service.js';
 import { HubsController } from './hubs.controller.js';
 import { HubsService } from './hubs.service.js';
 import { OrgTreeController } from './org-tree.controller.js';
@@ -14,7 +15,7 @@ import { OrganizationsService } from './organizations.service.js';
 
 /**
  * Organizational structure: Organization → Division → Property → Department, plus HUBs
- * (plan.md sections 6.1 and 10).
+ * and the organization's department catalog (plan.md sections 6.1 and 10, Phase 6a).
  */
 @Module({
   controllers: [
@@ -29,6 +30,7 @@ import { OrganizationsService } from './organizations.service.js';
     OrganizationsService,
     DivisionsService,
     PropertiesService,
+    PropertyDepartmentsService,
     DepartmentsService,
     HubsService,
     OrgTreeService,

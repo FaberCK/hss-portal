@@ -52,8 +52,8 @@ export function getUnit(type: OrgUnitType, id: string): Promise<UnitRecord> {
 /**
  * Creates a unit.
  * @param type Unit level.
- * @param parentId Organization (divisions, HUBs), division (properties) or property
- *   (departments); ignored for organizations.
+ * @param parentId Organization (divisions, HUBs, catalog departments) or division
+ *   (properties); ignored for organizations.
  * @param fields Values from the form.
  */
 export function createUnit(
@@ -87,7 +87,9 @@ export function createUnit(
         }),
       );
     case 'DEPARTMENT':
-      return unwrap(api.POST('/api/v1/departments', { body: { propertyId: parent, name, code } }));
+      return unwrap(
+        api.POST('/api/v1/departments', { body: { organizationId: parent, name, code } }),
+      );
     case 'HUB':
       return unwrap(
         api.POST('/api/v1/hubs', {

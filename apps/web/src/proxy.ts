@@ -2,7 +2,13 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { loginPath } from '@/lib/return-to';
 
 /** Pages reachable without a session (plan.md section 11, "Public"). */
-const PUBLIC_PATHS = ['/login', '/forgot-password', '/reset-password', '/accept-invitation'];
+const PUBLIC_PATHS = [
+  '/login',
+  '/forgot-password',
+  '/reset-password',
+  '/accept-invitation',
+  '/confirm-email',
+];
 
 /**
  * Cookies that show a session may exist: the access token (15 minutes) or the API's

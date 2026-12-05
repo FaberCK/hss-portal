@@ -38,7 +38,11 @@
     "ADMIN_SCOPE_INVALID": "Some scopes cannot be assigned.",
     "SUBSYSTEM_DISABLED": "This module is currently switched off.",
     "SUBSYSTEM_PERMISSION_DENIED": "You do not have access to this in the module.",
-    "GRANT_INVALID": "Some access entries cannot be given."
+    "GRANT_INVALID": "Some access entries cannot be given.",
+    "ORG_PROPERTY_DEPARTMENT_INVALID": "Some departments cannot be added to this property (inactive, deleted or from another organization).",
+    "USER_EID_TAKEN": "This EID is already used by another account.",
+    "USER_EID_REQUIRED": "Set an EID for this account before saving.",
+    "USER_EMAIL_UNCHANGED": "This already is the account's e-mail address."
   },
   "passwordWeakness": {
     "TOO_SHORT": "It must be at least {min} characters long.",

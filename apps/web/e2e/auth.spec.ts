@@ -111,3 +111,34 @@ test('password reset by e-mail, sent in the user language', async ({ page, reque
   // Signed in, the portal switches to the profile language.
   await expect(greeting(page, user, 'pl')).toBeVisible();
 });
+
+test('a user changes their e-mail address in the profile and confirms it by mail', async ({
+  page,
+  request,
+}) => {
+  const user = await createActiveUser(request, { locale: 'pl' });
+  const newEmail = `moved-${user.id}@e2e.test`;
+  await signIn(page, user);
+  await page.goto('/profile');
+  const section = page.locator('section').filter({
+    has: page.getByRole('heading', { name: t('pl', 'portal.profile.emailChange.title') }),
+  });
+  await section.getByLabel(t('pl', 'portal.emailChange.newEmail'), { exact: true }).fill(newEmail);
+  await section
+    .getByLabel(t('pl', 'portal.emailChange.currentPassword'), { exact: true })
+    .fill(TEST_PASSWORD);
+  await section.getByRole('button', { name: t('pl', 'portal.emailChange.submit') }).click();
+  await expect(section.getByRole('status')).toContainText(newEmail);
+
+  // The link goes to the new address, in the user's language.
+  const mail = await waitForMail(newEmail, mailText('pl', 'emailChange.subject'));
+  await page.goto(`/confirm-email#token=${linkToken(mail)}`);
+  await page.getByRole('button', { name: t('pl', 'auth.confirmEmail.submit') }).click();
+  await expect(page).toHaveURL('/login?reason=emailChanged');
+  await expect(page.getByText(t('pl', 'auth.login.reasons.emailChanged'))).toBeVisible();
+
+  // Signed out everywhere; the new address and the EID both sign in.
+  await submitLogin(page, newEmail, TEST_PASSWORD, 'pl');
+  await expect(greeting(page, user, 'pl')).toBeVisible();
+  await waitForMail(user.email, mailText('pl', 'emailChanged.subject'));
+});

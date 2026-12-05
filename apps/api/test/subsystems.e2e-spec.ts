@@ -286,17 +286,24 @@ describe('Subsystems and grants (e2e)', () => {
       expect(await userReads('properties', w.P2.id)).toBe(403);
     });
 
-    it('deleting a unit removes the grants on it', async () => {
+    it('removing a department from its property removes the grants on it', async () => {
       const dep = await w.fx.department(w.P1.id);
       await setUserGrants(grant('viewer', 'DEPARTMENT', dep.id));
       expect(await userReads('departments', dep.id)).toBe(200);
-      await w.callers.superAdmin.delete(`${V1}/departments/${dep.id}`).expect(204);
+      await w.callers.superAdmin
+        .put(`${V1}/properties/${w.P1.id}/departments`)
+        .send({ departmentIds: [w.dep1.departmentId] })
+        .expect(200);
       expect(await t.prisma.userSubsystemGrant.count({ where: { scopeId: dep.id } })).toBe(0);
       expect(await userReads('departments', dep.id)).toBe(403);
       const audit = await t.prisma.auditLog.findFirstOrThrow({
-        where: { action: 'department.deleted', entityId: dep.id },
+        where: { action: 'property.departments_replaced', entityId: w.P1.id },
+        orderBy: { createdAt: 'desc' },
       });
-      expect(audit.after).toMatchObject({ removedGrantsFrom: [w.ids.user] });
+      expect(audit.after).toMatchObject({
+        removed: [dep.departmentId],
+        removedGrantsFrom: [w.ids.user],
+      });
     });
   });
 
@@ -379,7 +386,9 @@ describe('Subsystems and grants (e2e)', () => {
       // The HUB Admin manages grants on their HUB and its properties.
       const hubUser = await w.callers.superAdmin
         .put(`${V1}/users/${w.userP1.id}/memberships`)
-        .send({ memberships: [{ departmentId: w.dep1.id }, { departmentId: w.dep2.id }] });
+        .send({
+          memberships: [{ propertyDepartmentId: w.dep1.id }, { propertyDepartmentId: w.dep2.id }],
+        });
       expect(hubUser.status).toBe(200);
       await w.callers.adminHub
         .put(`${V1}/users/${w.userP1.id}/subsystem-grants`)

@@ -46,11 +46,12 @@ model Organization {
   /// Soft-delete marker; deleted rows are invisible to the API.
   deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
-  divisions   Division[]
-  properties  Property[]
-  departments Department[]
-  hubs        Hub[]
-  users       User[]
+  divisions           Division[]
+  properties          Property[]
+  departments         Department[]
+  propertyDepartments PropertyDepartment[]
+  hubs                Hub[]
+  users               User[]
 
   @@map("organizations")
 }
@@ -92,9 +93,10 @@ model Property {
   updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt      DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
-  division     Division      @relation(fields: [divisionId], references: [id], onDelete: Restrict)
-  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  departments  Department[]
+  division     Division             @relation(fields: [divisionId], references: [id], onDelete: Restrict)
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  /// Departments of the organization's catalog assigned to this property.
+  departments  PropertyDepartment[]
   hubs         HubProperty[]
 
   @@unique([divisionId, code])
@@ -102,32 +104,58 @@ model Property {
   @@map("properties")
 }
 
-/// Fourth level: an organizational department inside a property.
+/// A department of the organization's catalog (Phase 6a), e.g. "Housekeeping". The
+/// catalog is managed by Super Admins; a department becomes a unit people work in only
+/// when it is assigned to a property (`PropertyDepartment`). Its status applies to every
+/// assignment: an inactive department keeps its members but takes no new ones.
 model Department {
   id                 String     @id @default(uuid(7)) @db.Uuid
-  propertyId         String     @map("property_id") @db.Uuid
-  /// Denormalized from the property (see Property.organizationId).
   organizationId     String     @map("organization_id") @db.Uuid
   /// Reserved for nested departments; unused in the MVP and always null.
   parentDepartmentId String?    @map("parent_department_id") @db.Uuid
   name               String
-  /// Unique within the property.
+  /// Unique within the organization, including deleted departments.
   code               String
   status             UnitStatus @default(ACTIVE)
   createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt          DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
-  property         Property                   @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  organization     Organization               @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  parentDepartment Department?                @relation("DepartmentTree", fields: [parentDepartmentId], references: [id], onDelete: Restrict)
-  childDepartments Department[]               @relation("DepartmentTree")
-  memberships      UserDepartmentMembership[]
+  organization     Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  parentDepartment Department?          @relation("DepartmentTree", fields: [parentDepartmentId], references: [id], onDelete: Restrict)
+  childDepartments Department[]         @relation("DepartmentTree")
+  assignments      PropertyDepartment[]
 
-  @@unique([propertyId, code])
-  @@index([organizationId])
+  @@unique([organizationId, code])
   @@index([parentDepartmentId])
   @@map("departments")
+}
+
+/// Fourth level of the tree: a catalog department at one property ("Housekeeping at
+/// Property X"). This is the unit users are members of and the `DEPARTMENT` level of
+/// subsystem grants and Admin scope checks. Removing a department from a property
+/// soft-deletes the row; assigning it again restores the same row (and id). Rows created
+/// before Phase 6a keep the id of the former per-property department.
+model PropertyDepartment {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  propertyId     String    @map("property_id") @db.Uuid
+  /// Denormalized from the property (see Property.organizationId).
+  organizationId String    @map("organization_id") @db.Uuid
+  departmentId   String    @map("department_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Set while the department is not assigned to the property.
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  property     Property                   @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  organization Organization               @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  department   Department                 @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  memberships  UserDepartmentMembership[]
+
+  @@unique([propertyId, departmentId])
+  @@index([departmentId])
+  @@index([organizationId])
+  @@map("property_departments")
 }
 
 /// Auxiliary, cross-cutting unit: a logical group of properties (e.g. regional or
@@ -245,8 +273,14 @@ enum SessionRevokeReason {
 /// entries keep pointing at an existing row.
 model User {
   id                 String     @id @default(uuid(7)) @db.Uuid
-  /// Login name; stored trimmed and lower-cased, unique across the portal.
+  /// Stored trimmed and lower-cased, unique across the portal. A login name and the
+  /// address for invitations, resets and notices.
   email              String     @unique
+  /// Employee ID (Phase 6a): the other login name. Stored trimmed and upper-cased, so the
+  /// plain unique index is case-insensitive; unique across the portal because the
+  /// organization is unknown at sign-in. Required by the API; null only for accounts
+  /// created before Phase 6a until an administrator sets it.
+  eid                String?    @unique
   /// argon2id hash; null while the user is INVITED.
   passwordHash       String?    @map("password_hash")
   firstName          String     @map("first_name")
@@ -274,16 +308,18 @@ model User {
   updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt          DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
-  organization        Organization?              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  sessions            Session[]
-  passwordResetTokens PasswordResetToken[]
-  invitations         Invitation[]               @relation("InvitedUser")
-  sentInvitations     Invitation[]               @relation("InvitedBy")
-  auditEntries        AuditLog[]                 @relation("AuditActor")
-  memberships         UserDepartmentMembership[]
-  adminScopes         AdminScope[]
-  subsystemGrants     UserSubsystemGrant[]       @relation("GrantHolder")
-  grantedGrants       UserSubsystemGrant[]       @relation("GrantedBy")
+  organization          Organization?              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  sessions              Session[]
+  passwordResetTokens   PasswordResetToken[]
+  emailChangeTokens     EmailChangeToken[]         @relation("EmailChangeUser")
+  requestedEmailChanges EmailChangeToken[]         @relation("EmailChangeRequester")
+  invitations           Invitation[]               @relation("InvitedUser")
+  sentInvitations       Invitation[]               @relation("InvitedBy")
+  auditEntries          AuditLog[]                 @relation("AuditActor")
+  memberships           UserDepartmentMembership[]
+  adminScopes           AdminScope[]
+  subsystemGrants       UserSubsystemGrant[]       @relation("GrantHolder")
+  grantedGrants         UserSubsystemGrant[]       @relation("GrantedBy")
 
   @@index([organizationId])
   @@index([status])
@@ -334,6 +370,29 @@ model PasswordResetToken {
   @@map("password_reset_tokens")
 }
 
+/// Single-use link confirming a new e-mail address (Phase 6a). The address changes only
+/// when the link sent to the new address is opened; a newer request revokes older ones.
+model EmailChangeToken {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  /// Requested address, trimmed and lower-cased.
+  newEmail      String    @map("new_email")
+  /// SHA-256 of the token sent by e-mail.
+  tokenHash     String    @unique @map("token_hash")
+  /// The user themself or the administrator who requested the change.
+  requestedById String?   @map("requested_by") @db.Uuid
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt        DateTime? @map("used_at") @db.Timestamptz(3)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user        User  @relation("EmailChangeUser", fields: [userId], references: [id], onDelete: Cascade)
+  requestedBy User? @relation("EmailChangeRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@map("email_change_tokens")
+}
+
 /// Invitation to set a password for an account created by an administrator. Sending a
 /// new invitation revokes the previous ones, so only the newest link works.
 model Invitation {
@@ -363,20 +422,22 @@ model Invitation {
 /// Membership is optional (section 15 q4), but it is also what puts a user into an
 /// Admin's scope: an ADMIN manages users with a membership in one of their properties.
 model UserDepartmentMembership {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  userId       String   @map("user_id") @db.Uuid
-  departmentId String   @map("department_id") @db.Uuid
+  id                   String   @id @default(uuid(7)) @db.Uuid
+  userId               String   @map("user_id") @db.Uuid
+  /// The department at a property the user works in (Phase 6a; formerly `department_id`,
+  /// same ids).
+  propertyDepartmentId String   @map("property_department_id") @db.Uuid
   /// The user's main department; at most one per user (enforced by the service).
-  isPrimary    Boolean  @default(false) @map("is_primary")
+  isPrimary            Boolean  @default(false) @map("is_primary")
   /// Free-text job title in this department.
-  position     String?
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  position             String?
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  user       User       @relation(fields: [userId], references: [id], onDelete: Restrict)
-  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  user               User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  propertyDepartment PropertyDepartment @relation(fields: [propertyDepartmentId], references: [id], onDelete: Restrict)
 
-  @@unique([userId, departmentId])
-  @@index([departmentId])
+  @@unique([userId, propertyDepartmentId])
+  @@index([propertyDepartmentId])
   @@map("user_department_memberships")
 }
 

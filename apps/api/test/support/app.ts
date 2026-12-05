@@ -84,8 +84,9 @@ export async function createTestApp(): Promise<TestApp> {
  */
 export async function resetState(t: TestApp): Promise<void> {
   await t.prisma.$executeRawUnsafe(
-    `TRUNCATE TABLE user_subsystem_grants, admin_scopes, user_department_memberships, hub_properties, hubs, departments,
-       properties, divisions, audit_logs, sessions, password_reset_tokens, invitations, users, organizations CASCADE`,
+    `TRUNCATE TABLE user_subsystem_grants, admin_scopes, user_department_memberships, hub_properties, hubs,
+       property_departments, departments, properties, divisions, audit_logs, sessions, password_reset_tokens,
+       email_change_tokens, invitations, users, organizations CASCADE`,
   );
   // Subsystem definitions are synchronized from the code when the app starts and kept;
   // only the status that tests may switch is reset.
@@ -101,6 +102,8 @@ export async function resetState(t: TestApp): Promise<void> {
 /** Options of {@link createUser}. */
 export interface TestUserOptions {
   email?: string;
+  /** Login EID; generated unless given (`null` = an account from before Phase 6a). */
+  eid?: string | null;
   password?: string | null;
   globalRole?: GlobalRole;
   status?: UserStatus;
@@ -112,17 +115,22 @@ export interface TestUserOptions {
 
 let userSeq = 0;
 
-/** Inserts a user directly (bypassing the API) and returns its id, e-mail and password. */
+/**
+ * Inserts a user directly (bypassing the API) and returns its id, e-mail, EID and
+ * password.
+ */
 export async function createUser(
   t: TestApp,
   options: TestUserOptions = {},
-): Promise<{ id: string; email: string; password: string }> {
+): Promise<{ id: string; email: string; eid: string | null; password: string }> {
   userSeq += 1;
   const email = options.email ?? `user${userSeq}@example.test`;
+  const eid = options.eid === undefined ? `E${String(userSeq).padStart(5, '0')}` : options.eid;
   const password = options.password === undefined ? TEST_PASSWORD : options.password;
   const user = await t.prisma.user.create({
     data: {
       email,
+      eid,
       passwordHash: password === null ? null : await hash(password),
       firstName: options.firstName ?? 'Test',
       lastName: `User${userSeq}`,
@@ -133,13 +141,16 @@ export async function createUser(
       mustChangePassword: options.mustChangePassword ?? false,
     },
   });
-  return { id: user.id, email, password: password ?? '' };
+  return { id: user.id, email, eid, password: password ?? '' };
 }
 
-/** Signs in through the API and returns an agent holding the session cookies. */
-export async function signIn(t: TestApp, email: string, password: string): Promise<Agent> {
+/**
+ * Signs in through the API and returns an agent holding the session cookies.
+ * @param login E-mail address or EID.
+ */
+export async function signIn(t: TestApp, login: string, password: string): Promise<Agent> {
   const agent = t.anon();
-  const res = await agent.post(`${V1}/auth/login`).send({ email, password });
+  const res = await agent.post(`${V1}/auth/login`).send({ login, password });
   expect(res.status, JSON.stringify(res.body)).toBe(200);
   return agent;
 }

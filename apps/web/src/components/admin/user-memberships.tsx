@@ -2,7 +2,7 @@
 
 import { type MembershipInput, type User } from '@portal/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { ListPlus, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useId, useMemo, useState } from 'react';
 import { LoadError, PageSkeleton } from '@/components/portal/states';
@@ -13,13 +13,14 @@ import { Input, NativeSelect } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, Td, Th } from '@/components/ui/table';
 import { adminKeys, useMemberships, useOrgTree } from '@/lib/admin/queries';
-import { indexTree, unitLabel } from '@/lib/admin/units';
+import { indexTree, type UnitInfo, unitLabel } from '@/lib/admin/units';
 import { api, unwrap } from '@/lib/api/client';
 import { useErrorMessage } from '@/lib/use-error-message';
 
 /** A membership being edited. */
 interface Row {
-  departmentId: string;
+  /** The department at a property (`property_departments.id`). */
+  propertyDepartmentId: string;
   isPrimary: boolean;
   position: string;
 }
@@ -28,6 +29,11 @@ interface Row {
  * The user's departments (plan.md section 6.2). The API returns and replaces only the
  * memberships the caller can see (Admins: in their properties), so editing here never
  * touches memberships elsewhere. Changes are collected and saved together.
+ *
+ * Adding (plan.md Phase 6a): the list of departments to add can be narrowed by name and
+ * property, and all departments of one property or HUB can be added with one click. Both
+ * offer only departments from the caller's part of the tree (the API filters it), so a
+ * HUB Admin adds the HUB's departments within their scope only.
  */
 export function UserMemberships({ user, editable }: { user: User; editable: boolean }) {
   const t = useTranslations('admin');
@@ -55,7 +61,7 @@ export function UserMemberships({ user, editable }: { user: User; editable: bool
           user={user}
           editable={editable}
           initial={memberships.data.items.map((m) => ({
-            departmentId: m.departmentId,
+            propertyDepartmentId: m.propertyDepartmentId,
             isPrimary: m.isPrimary,
             position: m.position ?? '',
           }))}
@@ -82,13 +88,16 @@ function MembershipsEditor({
   const units = useMemo(() => indexTree(tree.data), [tree.data]);
   const [rows, setRows] = useState<Row[]>(initial);
   const [toAdd, setToAdd] = useState('');
-  const addId = useId();
+  const [nameFilter, setNameFilter] = useState('');
+  const [propertyFilter, setPropertyFilter] = useState('');
+  const [bulkUnit, setBulkUnit] = useState('');
+  const ids = { add: useId(), name: useId(), property: useId(), bulk: useId() };
 
   const save = useMutation({
     mutationFn: () => {
       const body: { memberships: MembershipInput[] } = {
         memberships: rows.map((row) => ({
-          departmentId: row.departmentId,
+          propertyDepartmentId: row.propertyDepartmentId,
           isPrimary: row.isPrimary,
           position: row.position.trim() === '' ? null : row.position.trim(),
         })),
@@ -102,12 +111,40 @@ function MembershipsEditor({
     },
   });
 
+  const usable = (d: UnitInfo): boolean =>
+    d.organizationId === user.organizationId &&
+    d.status === 'ACTIVE' &&
+    units.byId.get(d.propertyId ?? '')?.status === 'ACTIVE' &&
+    !rows.some((row) => row.propertyDepartmentId === d.id);
+  const needle = nameFilter.trim().toLocaleLowerCase();
   const available = units.byType.DEPARTMENT.filter(
     (d) =>
-      d.organizationId === user.organizationId &&
-      d.status === 'ACTIVE' &&
-      !rows.some((row) => row.departmentId === d.id),
+      usable(d) &&
+      (!propertyFilter || d.propertyId === propertyFilter) &&
+      (!needle ||
+        d.name.toLocaleLowerCase().includes(needle) ||
+        d.code.toLocaleLowerCase().includes(needle)),
   );
+  const properties = units.byType.PROPERTY.filter((p) => p.organizationId === user.organizationId);
+  const hubs = units.byType.HUB.filter((h) => h.organizationId === user.organizationId);
+  /** Departments of a property or of all properties of a HUB that can still be added. */
+  const departmentsOf = (unitId: string): UnitInfo[] => {
+    const unit = units.byId.get(unitId);
+    const propertyIds = new Set(unit?.type === 'HUB' ? (unit.propertyIds ?? []) : [unitId]);
+    return units.byType.DEPARTMENT.filter((d) => usable(d) && propertyIds.has(d.propertyId ?? ''));
+  };
+  const bulkCount = bulkUnit ? departmentsOf(bulkUnit).length : 0;
+  const addRows = (propertyDepartmentIds: string[]): void => {
+    setRows([
+      ...rows,
+      ...propertyDepartmentIds.map((propertyDepartmentId, index) => ({
+        propertyDepartmentId,
+        isPrimary: rows.length === 0 && index === 0,
+        position: '',
+      })),
+    ]);
+    save.reset();
+  };
   const update = (index: number, change: Partial<Row>): void => {
     setRows(
       rows.map((row, i) => {
@@ -137,10 +174,10 @@ function MembershipsEditor({
           </thead>
           <tbody>
             {rows.map((row, index) => {
-              const unit = units.byId.get(row.departmentId);
-              const label = unit ? unitLabel(unit) : row.departmentId;
+              const unit = units.byId.get(row.propertyDepartmentId);
+              const label = unit ? unitLabel(unit) : row.propertyDepartmentId;
               return (
-                <tr key={row.departmentId}>
+                <tr key={row.propertyDepartmentId}>
                   <Td>{label}</Td>
                   <Td>
                     <input
@@ -185,35 +222,112 @@ function MembershipsEditor({
         </Table>
       )}
       {editable ? (
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="flex min-w-64 flex-1 flex-col gap-1.5">
-            <Label htmlFor={addId}>{t('users.memberships.addLabel')}</Label>
-            <NativeSelect id={addId} value={toAdd} onChange={(e) => setToAdd(e.target.value)}>
-              <option value="">{t('users.form.noDepartment')}</option>
-              {available.map((department) => (
-                <option key={department.id} value={department.id}>
-                  {unitLabel(department)}
-                </option>
-              ))}
-            </NativeSelect>
+        <div className="flex flex-col gap-4">
+          <fieldset className="flex flex-col gap-3 rounded-md border border-border p-3">
+            <legend className="px-1 text-sm font-medium">{t('users.memberships.addLabel')}</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={ids.name}>{t('users.memberships.filterName')}</Label>
+                <Input
+                  id={ids.name}
+                  type="search"
+                  value={nameFilter}
+                  onChange={(event) => {
+                    setNameFilter(event.target.value);
+                    setToAdd('');
+                  }}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={ids.property}>{t('users.memberships.filterProperty')}</Label>
+                <NativeSelect
+                  id={ids.property}
+                  value={propertyFilter}
+                  onChange={(event) => {
+                    setPropertyFilter(event.target.value);
+                    setToAdd('');
+                  }}
+                >
+                  <option value="">{t('common.any')}</option>
+                  {properties.map((property) => (
+                    <option key={property.id} value={property.id}>
+                      {unitLabel(property)}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="flex min-w-64 flex-1 flex-col gap-1.5">
+                <Label htmlFor={ids.add}>{t('users.memberships.department')}</Label>
+                <NativeSelect id={ids.add} value={toAdd} onChange={(e) => setToAdd(e.target.value)}>
+                  <option value="">
+                    {t('users.memberships.matching', { count: available.length })}
+                  </option>
+                  {available.map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {unitLabel(department)}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+              <Button
+                variant="outline"
+                disabled={!toAdd}
+                onClick={() => {
+                  addRows([toAdd]);
+                  setToAdd('');
+                }}
+              >
+                <Plus /> {t('users.memberships.add')}
+              </Button>
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="flex min-w-64 flex-1 flex-col gap-1.5">
+                <Label htmlFor={ids.bulk}>{t('users.memberships.addAllLabel')}</Label>
+                <NativeSelect
+                  id={ids.bulk}
+                  value={bulkUnit}
+                  onChange={(event) => setBulkUnit(event.target.value)}
+                >
+                  <option value="">{t('users.memberships.addAllNone')}</option>
+                  {properties.length > 0 ? (
+                    <optgroup label={t('users.memberships.properties')}>
+                      {properties.map((property) => (
+                        <option key={property.id} value={property.id}>
+                          {unitLabel(property)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null}
+                  {hubs.length > 0 ? (
+                    <optgroup label={t('users.memberships.hubs')}>
+                      {hubs.map((hub) => (
+                        <option key={hub.id} value={hub.id}>
+                          {hub.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null}
+                </NativeSelect>
+              </div>
+              <Button
+                variant="outline"
+                disabled={bulkCount === 0}
+                onClick={() => {
+                  addRows(departmentsOf(bulkUnit).map((d) => d.id));
+                  setBulkUnit('');
+                }}
+              >
+                <ListPlus /> {t('users.memberships.addAll', { count: bulkCount })}
+              </Button>
+            </div>
+          </fieldset>
+          <div className="flex justify-end">
+            <Button disabled={save.isPending} onClick={() => save.mutate()}>
+              {t('common.actions.save')}
+            </Button>
           </div>
-          <Button
-            variant="outline"
-            disabled={!toAdd}
-            onClick={() => {
-              setRows([
-                ...rows,
-                { departmentId: toAdd, isPrimary: rows.length === 0, position: '' },
-              ]);
-              setToAdd('');
-              save.reset();
-            }}
-          >
-            <Plus /> {t('users.memberships.add')}
-          </Button>
-          <Button className="ms-auto" disabled={save.isPending} onClick={() => save.mutate()}>
-            {t('common.actions.save')}
-          </Button>
         </div>
       ) : null}
     </>
