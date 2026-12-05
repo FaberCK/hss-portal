@@ -152,7 +152,9 @@ docker-compose*.yml  base + dev override + prod override.
   afterwards, because Prisma 7's `migrate dev` no longer does) and restart
   the api service. Prisma 7's `migrate reset` does not seed – `make db-reset` seeds explicitly.
 - e2e tests use the `<db>_test` database (auto-created + migrated); the dev stack's Postgres
-  and Redis must be running (`make up`).
+  and Redis must be running (`make up`). Data-moving migrations get a test like
+  `test/migration-6a.e2e-spec.ts` (scratch `<db>_test_migration` database: earlier
+  migrations, old-model rows, the migration, then an empty `prisma migrate diff`).
 - The API is created with `bodyParser: false`; `configureApp()` (async) registers the JSON
   parser and cookies. New entry points/tests must do the same or Fastify throws
   `FST_ERR_CTP_ALREADY_PRESENT`.
