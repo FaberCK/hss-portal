@@ -33,8 +33,6 @@ Out of scope for the current plan; collected here instead of being built (plan.m
   one indexed query per request ever shows up in profiles.
 - **Mail queue** – mail is sent inline (503 on invitation failure). A Redis-backed queue
   (BullMQ) with retries would make delivery independent of SMTP hiccups.
-- **E-mail change** – users cannot change their address yet; needs a confirmation link to
-  the new address and a notice to the old one.
 - **Moving users between organizations** – `organization_id` is fixed after creation.
 - **`i18n:check` for API catalogs** – mail keys are built from template names, so the
   unused-key scan is off for the `api` catalog; a typed template registry would allow it.

@@ -19,7 +19,10 @@ plan.md, add to its Decision log, commit (Conventional Commits), report.
   `/s/[subsystem]`, OpenAPI client, silent refresh, Playwright acceptance tests) – done.
 - Phase 6 (admin panel `/admin`: structure, HUBs, users + departments/scopes/grants,
   modules, audit log; `GET /audit-logs` with Admin own-scope filter) – done.
-- Next: Phase 7 (hardening and VPS deployment).
+- Next: Phase 6a (change requests 2026-12-05: department catalog per organization +
+  `property_departments`, user EID as login name, e-mail change with confirmation, membership
+  picker filters + "add all departments"), then
+  Phase 7 (hardening and VPS deployment). plan.md §15 Q12 records the decisions.
 - plan.md §15 answered (2026-12-02): HUB = property group; one org in UI; ADMIN cannot create
   structure or grant ADMIN; department membership optional; SUPER_ADMIN sees subsystem data
   only via grants; invitation-only accounts; no MFA/SSO in Module 0; `en` default + `pl`.

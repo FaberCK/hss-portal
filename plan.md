@@ -12,7 +12,7 @@ Build the foundation of a web portal on which business subsystems will be added 
 **Module 0 covers:**
 
 1. Login / logout / password recovery.
-2. Management of the organizational structure: **Organization → Division → Property → Department**, plus the auxiliary unit **HUB**.
+2. Management of the organizational structure: **Organization → Division → Property → Department**, plus the auxiliary unit **HUB**. Departments are an **organization-wide catalog** assigned to Properties (change request 2026-12-05, Phase 6a).
 3. Management of users and their permissions (portal roles + assignment to scopes).
 4. A **subsystem registry** and a per-subsystem permission mechanism (empty "slots" for future modules).
 5. **Multilanguage (i18n) support across the whole portal** (see section 9).
@@ -43,8 +43,8 @@ Build the foundation of a web portal on which business subsystems will be added 
 
 ### Assumptions about ADMIN (to be confirmed – see section 15)
 
-- Can: edit data of own Properties, create/edit/deactivate **Departments** in own Properties, create and edit users assigned to own Properties, grant them access to subsystems **within the Admin's own scope**.
-- Cannot: create/delete Organizations, Divisions, Properties and HUBs; assign the `ADMIN`/`SUPER_ADMIN` role; act outside own scope (including via hand-crafted API calls).
+- Can: edit data of own Properties, **assign catalog Departments to own Properties and remove them** (Phase 6a; before: create/edit/deactivate Departments in own Properties), create and edit users assigned to own Properties, grant them access to subsystems **within the Admin's own scope**.
+- Cannot: create/delete Organizations, Divisions, Properties and HUBs; **create, edit or delete catalog Departments** (Super Admin only, Phase 6a); assign the `ADMIN`/`SUPER_ADMIN` role; act outside own scope (including via hand-crafted API calls).
 - An Admin's scope = union of: Properties assigned directly + Properties belonging to assigned HUBs.
 
 ---
@@ -191,11 +191,14 @@ Conventions: `id` = UUID v7 (or cuid2), `createdAt`, `updatedAt`, soft-delete (`
 | `organizations` | name, code (unique), status, default_locale, default_timezone | Ready for multiple organizations (multi-org); UI for a single one at the start |
 | `divisions` | organization_id, name, code, status | `unique(organization_id, code)` |
 | `properties` | division_id, name, code, address, status | `unique(division_id, code)` |
-| `departments` | property_id, name, code, status, parent_department_id (nullable, **unused in MVP**) | `unique(property_id, code)` |
+| `departments` | ~~property_id~~ **organization_id**, name, code, status, parent_department_id (nullable, **unused in MVP**) | **Phase 6a:** one catalog per organization, `unique(organization_id, code)`; managed by SUPER_ADMIN (before: `property_id`, `unique(property_id, code)`) |
+| `property_departments` | property_id, department_id, status | **Phase 6a:** "Department D at Property P" – the unit people work in and grants point to; `unique(property_id, department_id)`; assigned by SUPER_ADMIN or an ADMIN of the Property |
 | `hubs` | organization_id, name, code, description, status | **Auxiliary**, cross-cutting unit |
 | `hub_properties` | hub_id, property_id | M:N – a HUB groups Properties (also from different Divisions) |
 
 Auxiliary denormalization: keep `organization_id` in `departments` and `properties` (easier filtering and data isolation).
+
+> **Shared departments (Phase 6a):** the structure tree shows Organization → Division → Property → assigned Departments; the catalog itself is a list per organization. Migration: existing per-property departments are merged into the catalog by `(organization_id, code)` (name from the oldest row) and each old row becomes a `property_departments` row **with the same id**, so memberships, grants and audit history keep pointing at the right "department at a property".
 
 > **Assumption about HUB:** a HUB is a logical grouping of Properties (e.g. regional/operational), independent of the Division tree. Assigning an Admin to a HUB gives them the scope of all Properties of that HUB. If a HUB should work differently – see section 15.
 
@@ -205,11 +208,12 @@ Auxiliary denormalization: keep `organization_id` in `departments` and `properti
 
 | Table | Key fields | Notes |
 |---|---|---|
-| `users` | email (unique, lower), password_hash, first_name, last_name, phone?, status (`INVITED`/`ACTIVE`/`DISABLED`/`LOCKED`), global_role (`SUPER_ADMIN`/`ADMIN`/`USER`), organization_id, **locale**, **timezone**, must_change_password, failed_login_count, locked_until, last_login_at, password_changed_at | `locale` = user's preferred UI/e-mail language (nullable → falls back to organization default) |
-| `user_department_memberships` | user_id, department_id, is_primary, position? | "Where the user works"; may belong to many Departments |
+| `users` | email (unique, lower), **eid (Phase 6a: employee ID and login name, required, 5–10 characters, unique across the portal, case-insensitive)**, password_hash, first_name, last_name, phone?, status (`INVITED`/`ACTIVE`/`DISABLED`/`LOCKED`), global_role (`SUPER_ADMIN`/`ADMIN`/`USER`), organization_id, **locale**, **timezone**, must_change_password, failed_login_count, locked_until, last_login_at, password_changed_at | `locale` = user's preferred UI/e-mail language (nullable → falls back to organization default) |
+| `user_department_memberships` | user_id, ~~department_id~~ **property_department_id** (Phase 6a), is_primary, position? | "Where the user works"; may belong to many Departments (of one or many Properties) |
 | `admin_scopes` | user_id, scope_type (`PROPERTY`/`HUB`), scope_id | Management scope for the `ADMIN` role |
 | `sessions` | user_id, refresh_token_hash, user_agent, ip, expires_at, revoked_at, rotated_from_id | Rotation + reuse detection |
 | `password_reset_tokens` | user_id, token_hash, expires_at, used_at | Single use, short TTL |
+| `email_change_tokens` | user_id, new_email, token_hash, requested_by, expires_at, used_at | **Phase 6a:** single use, short TTL; the address changes only when the link sent to the new address is opened |
 | `invitations` | email, token_hash, invited_by, expires_at, accepted_at, locale | Invitations with password setup; e-mail sent in the invitee's locale |
 | `audit_logs` | actor_user_id, action, entity_type, entity_id, before (JSONB), after (JSONB), ip, user_agent, created_at | Append-only; stores codes, not localized text |
 
@@ -223,7 +227,7 @@ Auxiliary denormalization: keep `organization_id` in `departments` and `properti
 | `subsystem_role_permissions` | role_id, permission_id |
 | `user_subsystem_grants` | user_id, subsystem_id, role_id, scope_type (`ORGANIZATION`/`DIVISION`/`PROPERTY`/`HUB`/`DEPARTMENT`), scope_id, granted_by, granted_at, expires_at? |
 
-Meaning of `user_subsystem_grants`: "User X has role R in subsystem Y **within scope** Z". A scope works downwards through the tree (a grant on a Division covers its Properties and Departments; a grant on a HUB covers its Properties and their Departments).
+Meaning of `user_subsystem_grants`: "User X has role R in subsystem Y **within scope** Z". From Phase 6a a `DEPARTMENT` scope id is a `property_departments` id (a Department at one Property), never a catalog Department. A scope works downwards through the tree (a grant on a Division covers its Properties and Departments; a grant on a HUB covers its Properties and their Departments).
 
 ---
 
@@ -299,15 +303,16 @@ The final portal **must be multilanguage**. This is a foundational requirement: 
 
 | Area | Endpoints (abbreviated) | Who |
 |---|---|---|
-| Auth | `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/accept-invitation`, `POST /auth/change-password` | public / logged in |
-| Profile | `GET /me`, `PATCH /me` (incl. `locale`, `timezone`), `GET /me/access`, `GET /me/sessions`, `DELETE /me/sessions/:id` | logged in |
+| Auth | `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/accept-invitation`, `POST /auth/change-password`, `POST /auth/confirm-email-change` (Phase 6a); `POST /auth/login` accepts the EID or the e-mail (Phase 6a) | public / logged in |
+| Profile | `GET /me`, `PATCH /me` (incl. `locale`, `timezone`), `POST /me/email-change` (Phase 6a), `GET /me/access`, `GET /me/sessions`, `DELETE /me/sessions/:id` | logged in |
 | Organizations | `GET/POST /organizations`, `GET/PATCH/DELETE /organizations/:id` | SUPER_ADMIN |
 | Divisions | `GET/POST /divisions`, `GET/PATCH/DELETE /divisions/:id` | SUPER_ADMIN (read: ADMIN in scope) |
 | Properties | `GET/POST /properties`, `GET/PATCH/DELETE /properties/:id` | SUPER_ADMIN (write); ADMIN (read + edit own) |
-| Departments | `GET/POST /departments`, `GET/PATCH/DELETE /departments/:id` | SUPER_ADMIN; ADMIN in own Properties |
+| Departments (catalog, Phase 6a) | `GET/POST /departments`, `GET/PATCH/DELETE /departments/:id` | SUPER_ADMIN (write); ADMIN (read the catalog of own organization) |
+| Property departments (Phase 6a) | `GET/PUT /properties/:id/departments` | SUPER_ADMIN; ADMIN for own Properties |
 | HUBs | `GET/POST /hubs`, `GET/PATCH/DELETE /hubs/:id`, `PUT /hubs/:id/properties` | SUPER_ADMIN (write); ADMIN (read own) |
 | Structure tree | `GET /org/tree` (filtered by scope) | SUPER_ADMIN / ADMIN |
-| Users | `GET/POST /users`, `GET/PATCH /users/:id`, `POST /users/:id/disable`, `/enable`, `/reset-password`, `/invite` | SUPER_ADMIN; ADMIN in scope |
+| Users | `GET/POST /users`, `GET/PATCH /users/:id` (incl. `eid`; list search covers `eid`), `POST /users/:id/email-change` (Phase 6a), `POST /users/:id/disable`, `/enable`, `/reset-password`, `/invite` | SUPER_ADMIN; ADMIN in scope |
 | Admin scopes | `GET/PUT /users/:id/admin-scopes` | SUPER_ADMIN |
 | Memberships | `GET/PUT /users/:id/memberships` | SUPER_ADMIN; ADMIN in scope |
 | Subsystems | `GET /subsystems`, `PATCH /subsystems/:key` (enable/disable), `GET /subsystems/:key/roles`, `GET /subsystems/:key/permissions` | SUPER_ADMIN (write); ADMIN (read) |
@@ -322,16 +327,16 @@ Common: pagination (cursor/offset), sorting, search, consistent error format (`{
 ## 11. Frontend – screens and UX
 
 **Public**
-- Login, "Forgot password", set new password, accept invitation. All with a **language switcher**.
+- Login (**EID or e-mail**, Phase 6a), "Forgot password", set new password, accept invitation, **confirm e-mail change** (Phase 6a). All with a **language switcher**.
 
 **After login (portal layout)**
 - Top bar: portal name, language switcher, theme switcher, user menu (profile, sessions, log out).
 - Dashboard: tiles of subsystems available to the user (from `/me/access`); a message when no subsystems are assigned.
-- Profile: data, **language and timezone preferences**, password change, active sessions.
+- Profile: data, **language and timezone preferences**, password change, active sessions, **e-mail change with confirmation (Phase 6a)**.
 
 **Admin panel (`/admin`)** – visible to `ADMIN` and `SUPER_ADMIN`, content filtered by scope
-- **Structure:** tree Organization → Division → Property → Department with add/edit/deactivate actions; separate **HUBs** tab (list + assigning Properties).
-- **Users:** list with filters (status, role, Property/Department), user form (incl. preferred language), assignments to Departments, Admin scopes (Super Admin only), **subsystem access matrix** (subsystem × role × scope).
+- **Structure:** tree Organization → Division → Property → Department with add/edit/deactivate actions; separate **HUBs** tab (list + assigning Properties). **Phase 6a:** separate **Departments** tab (organization catalog: Super Admin adds/edits/deletes, Admin reads); in the tree a Property lists its assigned Departments with "Assign departments" (Super Admin, Admin of the Property).
+- **Users:** list with filters (status, role, Property/Department), user form (incl. preferred language, **EID and "Change e-mail"**), assignments to Departments, Admin scopes (Super Admin only), **subsystem access matrix** (subsystem × role × scope). **Phase 6a:** the "Department to add" picker filters by department name and/or Property; one click adds the user to **all Departments of a Property or HUB** (only those in the caller's scope; existing memberships kept).
 - **Subsystems:** list of registered subsystems, status, catalog of permissions and roles (read-only preview).
 - **Audit:** table of events with filters (event types rendered via translated labels).
 
@@ -425,6 +430,17 @@ Each phase ends with: a working `docker compose up`, green tests, a commit (Conv
 - [x] UI element visibility according to `/me/access` (without relying on it for security).
 - **Acceptance:** e2e: Super Admin creates a structure → creates an Admin with a scope → the Admin logs in and sees/edits only their scope → the Admin grants a user access to `demo` → the user sees the tile. Every admin screen is fully translated in `en` and `pl`.
 
+### Phase 6a – Change requests (2026-12-05): shared departments, EID, membership tools
+Requested by the project owner after Phase 6. Defaults below are assumptions until confirmed (section 15, Q12).
+- [ ] **Department catalog per organization:** migration `departments` → catalog (`organization_id`, `unique(organization_id, code)`) + `property_departments` (old department ids kept as assignment ids); memberships and `DEPARTMENT` grants move to `property_departments`; integrity rules and audit (`department.*` for the catalog, `property.departments_replaced` for assignments).
+- [ ] **Access rules:** catalog writes SUPER_ADMIN only; ADMIN reads the catalog of their organization and replaces the Departments of own Properties (`PUT /properties/:id/departments`, `@ManagedScope`). Removing an assignment that still has members is blocked (`ORG_HAS_MEMBERS`, like deleting a department today); deleting a catalog Department is blocked while any Property uses it; grants on a removed assignment are removed (audited) and the access cache invalidated. `AccessService` fragments (departments in scope, users in scope, audit scope, grant inheritance) follow the new model; access matrix and route-policy tests updated.
+- [ ] **User EID as login name:** `users.eid` – **required**, 5–10 characters (letters, digits, `-`; never `@`, so a login identifier is unambiguous), **unique across the portal** (case-insensitive: at login the organization is not known yet). Set when the user is created (Super Admin, or an Admin for users in scope) and editable by whoever may edit the user; shown in the users list and searchable; audited. Existing accounts get the column empty and must be given an EID: the users list flags accounts without one, saving such a user requires it, and the dev seed sets EIDs. Migration adds a unique index on `lower(eid)` (nulls allowed only for those legacy rows).
+- [ ] **Login with EID or e-mail:** the login field accepts either (contains `@` → e-mail, else EID); same generic `AUTH_INVALID_CREDENTIALS`, lockout and rate limits per account and per typed identifier; "Forgot password" still asks for the e-mail (required for every user). Login page label and Playwright tests updated in `en`/`pl`.
+- [ ] **E-mail change with confirmation:** the user in their profile, and SUPER_ADMIN/ADMIN (in scope, USER accounts for Admins) in the user form, request a new address; a single-use link (`email_change_tokens`, localized mail `emailChange`) goes to the new address and a notice (`emailChanged`) to the old one; the address changes only when the link is opened (`POST /auth/confirm-email-change`), uniqueness is checked again then, and all other sessions of the user are revoked. Audited (`user.email_change_requested`, `user.email_changed`, actor kept). Removed from docs/ideas.md.
+- [ ] **Membership editor:** "Department to add" picker with a name filter and a Property filter; "Add all departments of…" a Property or HUB in one click (adds the missing assignments in the caller's scope, keeps existing ones, saved with the existing whole-list `PUT /users/:id/memberships`).
+- [ ] **Admin UI:** Departments tab (catalog), assignment dialog per Property in the structure tree; `make openapi`, `en` + `pl` catalogs.
+- **Acceptance:** API e2e for the catalog and assignments (Super Admin vs Admin vs User, out-of-scope = 404), the migration keeps existing memberships/grants working (test on data created with the old model), EID validation and uniqueness; Playwright: Super Admin creates catalog Departments → Admin assigns them to own Property → Admin adds a user to all Departments of that Property with one click and sets the user's EID; both locales.
+
 ### Phase 7 – Hardening and VPS deployment
 - [ ] Security headers, CSP, cookie review, dependency review (`pnpm audit`).
 - [ ] Prod images, `docker-compose.prod.yml`, Caddy with TLS, deploy pipeline, backup + restore procedure.
@@ -469,6 +485,8 @@ Adopt the stated defaults until the project owner decides otherwise (record them
    - **Open** (needed by Phase 7): container limits and backups are sized when the VPS is known.
 11. **Languages** – besides `en` and `pl`, which languages are planned and who provides translations? Which locale is the default? Should unit names (Division/Property/Department/HUB) be translatable?
    - **Decided 2026-12-02:** `en` + `pl`; `en` is the default/fallback (an organization may default to `pl`); unit names stay single-language (translatable names in docs/ideas.md).
+12. **Change requests of 2026-12-05 (Phase 6a)**
+   - **Decided 2026-12-05:** a) a user works in "Department D **at Property P**" (memberships and grants point to the Property's assignment); b) EID is **required**, **5–10 characters**, and is the **login name** – the login accepts the EID or the e-mail; e-mail stays required; c) "add all departments of a HUB" adds only Departments of HUB Properties in the caller's scope; d) removing a Department from a Property is blocked while users are members there; e) the e-mail can be changed by the user in the profile and by admins in the user form, always confirmed through a link to the new address.
 
 ---
 
@@ -564,3 +582,5 @@ _(Claude Code fills this in as it goes: date – decision – rationale.)_
 - 2026-12-04 – **Users list filters by property/department** (`propertyId`, `departmentId`: users with a live membership there), ANDed with the scope like every other filter.
 - 2026-12-04 – **Admin UI conventions**: `useAdminPermissions()` derives button visibility from `/me` and `/me/access` and the plan's rules, for the UI only (the API decides). All admin queries share the `admin` key prefix and every mutation invalidates it (and `/me/access`). Edit forms send only changed fields (`PATCH`); departments, Admin scopes and grants are edited as whole lists and saved with one `PUT` (the API's replace semantics). The structure tree from `GET /org/tree` is indexed once (`indexTree`) to label units by their path (`Division › Property`). Manifest texts are translated only under `subsystems.`; destructive actions (delete, disable account, turn a module off) ask for confirmation.
 - 2026-12-04 – **Playwright against the dev server**: a global setup requests every page once before the tests and the dev server keeps compiled pages (`onDemandEntries`), because each on-demand compile pushed a Fast Refresh rebuild to all open tabs, which aborted navigations and delayed hydration in parallel tests. Admin tests create the Super Admin directly in the database (invitation + real acceptance) and use `E2E…` unit codes that the teardown soft-deletes.
+- 2026-12-05 – **Change requests from the project owner, planned as Phase 6a** (before Phase 7): Departments become one catalog per organization (Super Admin adds/edits/deletes; Admins read it and assign catalog Departments to own Properties), users get an optional EID (up to 10 characters), and the membership editor gets a name/Property filter and "add to all departments of a Property or HUB" in one click. This replaces the Phase 1/3 rule that Admins fully manage departments of their properties. Memberships and `DEPARTMENT` grants move to a new `property_departments` assignment (Department at a Property) so Property-based Admin scope and grant inheritance keep working; old department ids are reused as assignment ids in the migration. Open details in section 15, Q12.
+- 2026-12-05 – **Phase 6a details decided by the owner** (section 15, Q12): EID required, 5–10 characters, used as login name next to the e-mail, so it is unique across the portal rather than per organization (the organization is unknown at login); e-mail stays required (invitations, resets) and becomes changeable by the user and by admins, effective only after confirmation from the new address. Existing accounts get no invented EID: they are flagged until an admin sets one.
