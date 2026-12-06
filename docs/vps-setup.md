@@ -19,11 +19,11 @@ block are comments; you don't need to type them.
 
 In the examples:
 
-| Placeholder          | Replace with                          |
-| -------------------- | ------------------------------------- |
-| `203.0.113.10`       | your VPS's IP address                 |
-| `portal.example.com` | your portal's host name               |
-| `anna`               | your own admin user name (lower case) |
+| Placeholder          | Replace with                                                             |
+| -------------------- | ------------------------------------------------------------------------ |
+| `203.0.113.10`       | your VPS's IP address                                                    |
+| `portal.example.com` | your portal's host name                                                  |
+| `hss_admin`          | the admin user name (to use another: lower case, starting with a letter) |
 
 Where commands run:
 
@@ -50,7 +50,7 @@ The answer must show your VPS's IP address.
 An SSH key replaces passwords for logging in to the server. **[PC]**:
 
 ```powershell
-ssh-keygen -t ed25519 -C "anna@portal"
+ssh-keygen -t ed25519 -C "hss_admin@portal"
 ```
 
 Press Enter to accept the file location. Choose a **passphrase** and remember it; it
@@ -118,25 +118,25 @@ Don't work as root every day. **[VPS]** as root, create your user (it asks for a
 choose a strong one, you'll need it for `sudo`):
 
 ```sh
-adduser anna
-usermod -aG sudo anna
+adduser hss_admin
+usermod -aG sudo hss_admin
 ```
 
 Give it your public key. Replace the quoted text with the whole line that `Get-Content`
 printed in step 2 (it starts with `ssh-ed25519`):
 
 ```sh
-install -d -m 700 -o anna -g anna /home/anna/.ssh
-echo 'ssh-ed25519 AAAA...your key... anna@portal' >> /home/anna/.ssh/authorized_keys
-chown anna:anna /home/anna/.ssh/authorized_keys
-chmod 600 /home/anna/.ssh/authorized_keys
+install -d -m 700 -o hss_admin -g hss_admin /home/hss_admin/.ssh
+echo 'ssh-ed25519 AAAA...your key... hss_admin@portal' >> /home/hss_admin/.ssh/authorized_keys
+chown hss_admin:hss_admin /home/hss_admin/.ssh/authorized_keys
+chmod 600 /home/hss_admin/.ssh/authorized_keys
 ```
 
 **Test before going further.** Keep the root window open. Open a **second** PowerShell
 window and run:
 
 ```powershell
-ssh anna@203.0.113.10
+ssh hss_admin@203.0.113.10
 ```
 
 It must log you in without asking for the account password (it asks only for the key's
@@ -155,7 +155,7 @@ Now turn off password log-ins and direct root log-ins, so that only SSH keys wor
 
 Ubuntu 24.04 reads the files in `/etc/ssh/sshd_config.d/` in alphabetical order, and **the
 first value wins**. Some providers ship a file such as `50-cloud-init.conf` that turns
-passwords back on, so give your file a name that sorts first. **[VPS]** as `anna`:
+passwords back on, so give your file a name that sorts first. **[VPS]** as `hss_admin`:
 
 ```sh
 sudo tee /etc/ssh/sshd_config.d/00-hardening.conf >/dev/null <<'EOF'
@@ -177,7 +177,7 @@ sudo sshd -T | grep -Ei '^(permitrootlogin|passwordauthentication|kbdinteractive
 The expected output is `permitrootlogin no`, `passwordauthentication no` and
 `kbdinteractiveauthentication no`.
 
-**Test again in a new window** (`ssh anna@203.0.113.10`) before closing the old one.
+**Test again in a new window** (`ssh hss_admin@203.0.113.10`) before closing the old one.
 `ssh root@203.0.113.10` must now fail with "Permission denied".
 
 If you ever lock yourself out, use the provider's web console ("VNC" or "Console" in the
@@ -305,7 +305,7 @@ sudo install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
 ```
 
 > Membership in the `docker` group is as powerful as root. Keep this account for
-> deployments only. Don't add `anna` to the `docker` group: use `sudo` or switch to
+> deployments only. Don't add `hss_admin` to the `docker` group: use `sudo` or switch to
 > `deploy`, as below.
 
 Add two public keys to `/home/deploy/.ssh/authorized_keys`, one per line:
@@ -334,7 +334,7 @@ ssh deploy@203.0.113.10 "docker ps"
 
 It must print an empty table header (`CONTAINER ID   IMAGE ...`), not "permission denied".
 
-To work as `deploy` while logged in as `anna`: `sudo -iu deploy`, then `cd /opt/hss-portal`.
+To work as `deploy` while logged in as `hss_admin`: `sudo -iu deploy`, then `cd /opt/hss-portal`.
 
 ## 9. Swap (only for servers with less than 4 GB RAM)
 
@@ -355,7 +355,7 @@ free -h                  # the "Swap:" line now shows 2.0Gi
 Before you continue, check every item:
 
 - [ ] `Resolve-DnsName portal.example.com` returns the VPS's IP address.
-- [ ] `ssh anna@...` works with the key; `ssh root@...` is refused.
+- [ ] `ssh hss_admin@...` works with the key; `ssh root@...` is refused.
 - [ ] `sudo ufw status` shows OpenSSH, 80/tcp, 443/tcp and 443/udp, and nothing else.
 - [ ] `sudo docker version` shows Engine 25+; `sudo docker compose version` shows v2.20+.
 - [ ] `ssh deploy@... "docker ps"` works from your PC.
