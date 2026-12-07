@@ -63,8 +63,13 @@ Docker's own apt repository. The short version follows.
    GitHub token (classic) with only `read:packages`, then as `deploy`:
 
    ```sh
-   echo '<token>' | docker login ghcr.io -u <github user> --password-stdin
+   read -rs GHCR_TOKEN      # paste the token, press Enter (nothing is shown)
+   printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u <github user> --password-stdin
+   unset GHCR_TOKEN
    ```
+
+   `read` keeps the token out of the shell history (an `echo '<token>'` would be saved
+   in `~/.bash_history`).
 
 5. **Configuration:** as `deploy`, create `/opt/hss-portal/.env` from `.env.example` (copy
    it from the repository) and `chmod 600 .env`. Production values:
