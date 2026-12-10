@@ -1,7 +1,8 @@
 # Operations
 
 How the portal runs in production: VPS setup from scratch, deployment, rollback,
-migrations, backups, scheduled jobs, secret rotation and the first Super Admin
+migrations, backups, scheduled jobs, secret rotation, the first Super Admin,
+database access and troubleshooting
 (plan.md Phase 7). Every command below runs on the VPS in the deployment directory
 (`/opt/hss-portal` in the examples) unless marked otherwise.
 
@@ -74,21 +75,21 @@ Docker's own apt repository. The short version follows.
 5. **Configuration:** as `deploy`, create `/opt/hss-portal/.env` from `.env.example` (copy
    it from the repository) and `chmod 600 .env`. Production values:
 
-   | Variable                                                 | Production value                                                                  |
-   | -------------------------------------------------------- | --------------------------------------------------------------------------------- |
-   | `POSTGRES_PASSWORD`, password in `DATABASE_URL`          | the same long random value: `openssl rand -hex 32`                                |
-   | `JWT_ACCESS_SECRET`                                      | `openssl rand -base64 48` (the API refuses `change-me...` in production)          |
-   | `APP_URL`                                                | `https://portal.example.com` (used in e-mail links and by `scripts/smoke.sh`)     |
-   | `SITE_ADDRESS`                                           | `portal.example.com` (enables Let's Encrypt)                                      |
-   | `ACME_EMAIL`                                             | a monitored address for certificate expiry notices                                |
-   | `CADDY_HTTP_PORT`, `CADDY_HTTPS_PORT`                    | remove (defaults 80/443)                                                          |
-   | `SMTP_*`                                                 | your mail provider; `SMTP_FROM` with a domain that has SPF/DKIM for that provider |
-   | `SEED_SUPERADMIN_EMAIL`, `_PASSWORD` (16+ chars), `_EID` | the first Super Admin (section 9)                                                 |
-   | `ENABLE_DEMO_SUBSYSTEM`                                  | `false`                                                                           |
-   | `IMAGE_REGISTRY`                                         | `ghcr.io/<GitHub owner in lower case>`; remove `IMAGE_TAG` (deploy.sh manages it) |
-   | `BACKUP_*`                                               | section 6                                                                         |
-   | `DEFAULT_LOCALE`, `ENABLED_LOCALES`, `DEFAULT_TIMEZONE`  | e.g. `en`, `en,pl`, `Europe/Warsaw`                                               |
-   | `MAILPIT_UI_PORT`, `POSTGRES_HOST_PORT`                  | remove (dev only)                                                                 |
+   | Variable                                                 | Production value                                                                                          |
+   | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+   | `POSTGRES_PASSWORD`, password in `DATABASE_URL`          | the same long random value: `openssl rand -hex 32`                                                        |
+   | `JWT_ACCESS_SECRET`                                      | `openssl rand -base64 48` (the API refuses `change-me...` in production)                                  |
+   | `APP_URL`                                                | `https://portal.example.com`: the same host as `SITE_ADDRESS` (e-mail links, smoke test)                  |
+   | `SITE_ADDRESS`                                           | `portal.example.com` (enables Let's Encrypt). **Never leave the `.env.example` value `:80`** (section 12) |
+   | `ACME_EMAIL`                                             | a monitored address for certificate expiry notices                                                        |
+   | `CADDY_HTTP_PORT`, `CADDY_HTTPS_PORT`                    | remove (defaults 80/443)                                                                                  |
+   | `SMTP_*`                                                 | your mail provider; `SMTP_FROM` with a domain that has SPF/DKIM for that provider                         |
+   | `SEED_SUPERADMIN_EMAIL`, `_PASSWORD` (16+ chars), `_EID` | the first Super Admin (section 9)                                                                         |
+   | `ENABLE_DEMO_SUBSYSTEM`                                  | `false`                                                                                                   |
+   | `IMAGE_REGISTRY`                                         | `ghcr.io/<GitHub owner in lower case>`; remove `IMAGE_TAG` (deploy.sh manages it)                         |
+   | `BACKUP_*`                                               | section 6                                                                                                 |
+   | `DEFAULT_LOCALE`, `ENABLED_LOCALES`, `DEFAULT_TIMEZONE`  | e.g. `en`, `en,pl`, `Europe/Warsaw`                                                                       |
+   | `MAILPIT_UI_PORT`, `POSTGRES_HOST_PORT`                  | remove (dev only)                                                                                         |
 
 6. **Scheduled jobs:** section 7.
 
@@ -96,16 +97,51 @@ Docker's own apt repository. The short version follows.
 
 The repository's `.github/workflows/deploy.yml` builds, publishes and deploys.
 
-1. Create a key pair for the workflow (on your machine):
-   `ssh-keygen -t ed25519 -N '' -C deploy@hss-portal -f deploy_key`. The public half goes
-   to the VPS (section 1.3).
-2. Settings -> Environments -> **production**:
-   - secrets: `VPS_HOST`, `VPS_USER` (`deploy`), `VPS_SSH_KEY` (content of `deploy_key`),
-     `VPS_KNOWN_HOSTS` (output of `ssh-keyscan -H <host>`, checked against the server's
-     fingerprint `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the VPS);
-   - variables: `VPS_PATH` = `/opt/hss-portal`, `VPS_PORT` if SSH is not on 22;
-   - optionally "Required reviewers" so every deployment waits for an approval.
-3. After the first publish, the packages `hss-portal-api` and `hss-portal-web` appear
+1. **Deploy key.** Create a key pair for the workflow on your machine, in `~/.ssh` (never
+   inside the repository), **without a passphrase** (the workflow cannot type one):
+
+   ```sh
+   ssh-keygen -t ed25519 -C deploy@hss-portal -f hss_deploy_key
+   ```
+
+   Press Enter twice at the passphrase prompts. (`-N ''` does the same on Linux/macOS, but
+   Windows PowerShell drops the empty argument.) Add `hss_deploy_key.pub` to the VPS
+   (section 1.3) and test it alone:
+   `ssh -o IdentitiesOnly=yes -i ~/.ssh/hss_deploy_key deploy@<host> "docker ps"`. Keep
+   the private key in your password manager; GitHub never shows a secret again.
+
+2. **Known hosts.** The workflow connects only to a server whose key it knows in advance.
+   Use the VPS's **IP address** both here and as `VPS_HOST` (the two must be identical).
+   Run the scan on the VPS itself and save the result locally: OpenSSH on Windows fails
+   with `choose_kex: unsupported KEX method sntrup761x25519-sha512@openssh.com` against
+   Ubuntu 24.04, and a server reading its own keys cannot be intercepted.
+
+   ```sh
+   ssh <admin>@<ip> "ssh-keyscan <ip> 2>/dev/null" > vps_known_hosts.txt   # PowerShell: | Set-Content -Encoding ascii vps_known_hosts.txt
+   ssh-keygen -lf vps_known_hosts.txt
+   ```
+
+   The `(ED25519)` fingerprint must equal `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`
+   run on the VPS.
+
+3. **Secrets and variables.** Where they go depends on the plan:
+   - **GitHub Free with a private repository** has no environments: Settings -> Secrets
+     and variables -> Actions -> **Repository** secrets and variables. The workflow reads
+     them the same way.
+   - Public repository or a paid plan: Settings -> Environments -> **production**, then
+     the same names there. Required reviewers (approve each deployment) need a public
+     repository or GitHub Enterprise.
+
+   | Kind     | Name              | Value                                               |
+   | -------- | ----------------- | --------------------------------------------------- |
+   | secret   | `VPS_HOST`        | the VPS's IP address                                |
+   | secret   | `VPS_USER`        | `deploy`                                            |
+   | secret   | `VPS_SSH_KEY`     | whole content of `hss_deploy_key` (BEGIN/END lines) |
+   | secret   | `VPS_KNOWN_HOSTS` | whole content of `vps_known_hosts.txt`              |
+   | variable | `VPS_PATH`        | `/opt/hss-portal`                                   |
+   | variable | `VPS_PORT`        | only if SSH is not on 22                            |
+
+4. After the first publish, the packages `hss-portal-api` and `hss-portal-web` appear
    under the owner's Packages; they inherit the repository's visibility.
 
 ## 3. Deploying
@@ -263,14 +299,27 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 | GHCR read token                 | new token, `docker login ghcr.io` again on the VPS, revoke the old token                                                                              | none                                                              |
 | Deploy SSH key                  | new key pair; add the new public key to `authorized_keys`, update `VPS_SSH_KEY`, run a deployment, remove the old public key                          | none                                                              |
 
-`POSTGRES_PASSWORD` only initializes an empty data volume; on a running database the
-password changes with SQL (the user name is `POSTGRES_USER`):
+**Database password.** `POSTGRES_PASSWORD` only initializes an empty data volume: editing
+`.env` alone changes nothing in a running database. Change it in PostgreSQL first, then
+write the same value into both `.env` lines, then restart (as `deploy`, in the deployment
+directory; the user name is `POSTGRES_USER`, `portal` by default):
 
 ```sh
-scripts/compose.sh exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
-ALTER USER portal PASSWORD 'new-password';
+scripts/backup.sh
+pw=$(openssl rand -hex 32)   # hex only: @ / : # would break DATABASE_URL
+scripts/compose.sh exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<SQL
+ALTER USER portal PASSWORD '$pw';
 SQL
+sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$pw/; s#^DATABASE_URL=.*#DATABASE_URL=postgresql://portal:$pw@postgres:5432/portal?schema=public#" .env
+unset pw
+grep -E '^(POSTGRES_PASSWORD|DATABASE_URL)=' .env   # the same value twice
+scripts/compose.sh up -d --wait && scripts/smoke.sh
 ```
+
+`psql` inside the container needs no password (local connections are trusted). If the
+API then reports `password authentication failed`, the two values differ: run the
+`ALTER USER` again with `pw=$(sed -n 's/^POSTGRES_PASSWORD=//p' .env)`. Update the copy
+of `.env` in your password manager.
 
 **Sign out everyone** (suspected compromise): revoke every session, then rotate
 `JWT_ACCESS_SECRET` so access tokens already issued stop working at once.
@@ -315,3 +364,71 @@ e-mail must work).
 - **Logs:** `scripts/compose.sh logs --since 1h api` (JSON, one request per line; no
   passwords, tokens or cookies are logged).
 - **Load test:** `docs/load-testing.md` (login throughput and the rate limiter).
+
+## 11. Database access
+
+The database is never published to the internet; reach it through SSH.
+
+**psql on the VPS** (as `deploy`, in the deployment directory):
+
+```sh
+scripts/compose.sh exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+`\dt` lists the tables, `\d users` shows a table, `\q` quits.
+
+**A GUI on your machine (DBeaver, pgAdmin) through an SSH tunnel:**
+
+1. On the VPS, the container's address on the internal network (it can change when the
+   container is recreated; repeat this step if the tunnel stops working):
+
+   ```sh
+   sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' hss-portal-postgres-1
+   ```
+
+2. On your machine, keep this running while you work (Ctrl+C closes it):
+
+   ```sh
+   ssh -N -L 25432:<container ip>:5432 <admin>@<vps ip>
+   ```
+
+   Don't use 15432: the local dev stack publishes its database there, and mixing up the
+   two databases is easy. On Windows, `bind [127.0.0.1]:<port>: Permission denied` means
+   the port is in a range Windows reserves (Hyper-V, WSL, Docker Desktop); list them
+   with `netsh interface ipv4 show excludedportrange protocol=tcp` and pick another.
+
+3. Connect to `localhost:25432`, **database `portal`** (a client's default `postgres`
+   database exists too and is empty), user `portal`, password `POSTGRES_PASSWORD` from
+   `.env`. Name the connection so it is clearly production.
+
+Treat it as read-only. Direct `INSERT`/`UPDATE`/`DELETE` bypasses the portal's integrity
+rules and the audit log; use the admin panel, and take `scripts/backup.sh` before any
+unavoidable manual change.
+
+**Data and releases.** The data lives in a named Docker volume. Deployments, rollbacks,
+`scripts/compose.sh down`, restarts and reboots never touch it; a release changes the
+database only through its new migrations (section 5). These commands **do** delete data:
+
+| Command                                                | Effect                                  |
+| ------------------------------------------------------ | --------------------------------------- |
+| `scripts/compose.sh down -v`, `docker compose down -v` | removes the volumes: the whole database |
+| `docker volume rm ...`, `docker volume prune`          | removes volumes                         |
+| `docker system prune --volumes`                        | removes unused volumes                  |
+| `scripts/restore.sh <dump>`                            | replaces all data (asks first)          |
+
+## 12. Troubleshooting
+
+**Check from outside first.** The deploy's smoke test runs on the VPS itself, so it
+passes even when the internet cannot reach the portal. From your machine:
+`Test-NetConnection <vps ip> -Port 443` (PowerShell) or `curl -sSI https://<host>`.
+
+| Symptom                                                                                              | Cause and fix                                                                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page loads without styles; console: `ERR_CONNECTION_REFUSED` for `.css`/`.js`, COOP header "ignored" | `SITE_ADDRESS` is still `:80` (the `.env.example` value): Caddy serves plain HTTP, and the production CSP (`upgrade-insecure-requests`) sends every asset to port 443, where nothing answers. Set `SITE_ADDRESS=<host>`, `APP_URL=https://<host>`, `ACME_EMAIL`, then `scripts/compose.sh up -d --wait`.      |
+| `curl: (35) ... tlsv1 alert internal error`                                                          | Caddy has no certificate for the requested name: `APP_URL` and `SITE_ADDRESS` differ, Caddy still runs the old value (`scripts/compose.sh exec caddy printenv SITE_ADDRESS`; `up -d --force-recreate caddy`), or issuance failed. See `scripts/compose.sh logs caddy \| grep -Ei 'obtain\|challenge\|error'`. |
+| Caddy log: `NXDOMAIN`, `no valid A records`                                                          | The DNS record is missing or not yet visible. Exactly one `A` record with the VPS's IP; an `AAAA` record only with the VPS's own IPv6 (Let's Encrypt tries IPv6 first).                                                                                                                                       |
+| Caddy log: `Timeout during connect`; ping works but ports 80/443 time out from outside               | A firewall in the provider's panel. Allow TCP 22, TCP 80, TCP 443 and UDP 443 there.                                                                                                                                                                                                                          |
+| `ss -tlnp` shows no `:80` (or another port such as `:8080`)                                          | `CADDY_HTTP_PORT`/`CADDY_HTTPS_PORT` left in `.env`: remove them, `scripts/compose.sh up -d --wait caddy`.                                                                                                                                                                                                    |
+| Caddy log: `rateLimited`, `too many failed authorizations`                                           | Let's Encrypt blocks a name after repeated failures for about an hour; fix the cause and wait, Caddy retries by itself.                                                                                                                                                                                       |
+| API log: `password authentication failed`                                                            | `POSTGRES_PASSWORD` and the password in `DATABASE_URL` differ from the database's (section 8).                                                                                                                                                                                                                |
+| Workflow: `Permission denied (publickey)` / `Host key verification failed`                           | `VPS_SSH_KEY` or its `.pub` line in `/home/deploy/.ssh/authorized_keys`; or `VPS_KNOWN_HOSTS` was scanned for another name than `VPS_HOST` (section 2).                                                                                                                                                       |

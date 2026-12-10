@@ -30,6 +30,11 @@ Where commands run:
 - **[PC]** means your own computer (PowerShell or Terminal).
 - **[VPS]** means the server, after you have logged in with `ssh`.
 
+**[PC]** commands in this guide are written for **PowerShell**. Git Bash (the `$` prompt
+that comes with Git for Windows) treats `\` as a special character, so a path like
+`$HOME\.ssh\key` silently becomes `.sshkey` there. In Git Bash, write `~/.ssh/key`
+instead, and replace `Get-Content <file> -Raw | Set-Clipboard` with `cat <file> | clip`.
+
 ## 1. Point the domain at the server
 
 At your DNS provider, create an **A record**: name `portal` (or whatever host name you
@@ -199,8 +204,15 @@ sudo ufw enable          # answer "y"
 sudo ufw status verbose
 ```
 
+The header must read `Default: deny (incoming), allow (outgoing), deny (routed)`.
+`deny (routed)` is normal: it concerns traffic forwarded for other machines, and Docker
+adds its own forwarding rules. If the list also shows a plain `22/tcp` or `443` (both
+protocols) next to the `OpenSSH`, `443/tcp` and `443/udp` rules, those are harmless
+duplicates; remove them with `sudo ufw delete allow 22/tcp` and `sudo ufw delete allow 443`.
+
 Many providers also have a firewall in their web panel. If yours does, open the same
-ports there too.
+ports there too. Ping working while ports 80/443 time out from outside is the typical
+sign of a closed panel firewall.
 
 > Ports that Docker publishes bypass `ufw`. That is fine here: the portal publishes only
 > Caddy's 80 and 443. Postgres and Redis stay on Docker's internal network. Never add a
@@ -215,6 +227,19 @@ Compose 5.
 
 **Don't use the Ubuntu packages** (`docker.io`, `docker-compose`) or the snap: they lag
 behind, and the old `docker-compose` (with a hyphen) is a different program.
+
+**Docker already installed** (some providers pre-install it)? Check what is there:
+
+```sh
+docker --version
+sudo docker compose version
+dpkg -l | grep -Ei 'docker|containerd'
+```
+
+If `dpkg` lists `docker-ce`, `docker-ce-cli`, `containerd.io` and `docker-compose-plugin`
+(Docker's own packages; `docker-ce-rootless-extras` comes with them and is harmless) and
+the versions meet the requirement, skip to 7.4. If it lists `docker.io`, or
+`snap list docker` shows a snap, start at 7.1.
 
 ### 7.1 Remove old or conflicting packages
 
@@ -312,29 +337,44 @@ Add two public keys to `/home/deploy/.ssh/authorized_keys`, one per line:
 
 1. **Your own key** (the same line as in step 4), so that you can log in as `deploy`.
 2. **The deploy workflow's key**: create it as described in operations.md section 2,
-   step 1, and paste the content of `deploy_key.pub`.
+   step 1, and paste the content of `hss_deploy_key.pub`.
 
 ```sh
 sudo nano /home/deploy/.ssh/authorized_keys
 ```
 
-In `nano`, paste with a right-click, then save with **Ctrl+O** and Enter, and exit with
-**Ctrl+X**. Then:
+In `nano`, paste with a right-click (or **Ctrl+Shift+V** in Windows Terminal; plain Ctrl+V
+does not paste), then save with **Ctrl+O** and Enter, and exit with **Ctrl+X**. Then:
 
 ```sh
 sudo chown deploy:deploy /home/deploy/.ssh/authorized_keys
 sudo chmod 600 /home/deploy/.ssh/authorized_keys
+sudo ssh-keygen -lf /home/deploy/.ssh/authorized_keys
 ```
 
-Test from **[PC]**:
+The last command prints one line per key, ending in `(ED25519)`. "is not a public key
+file" means a key was broken over several lines while pasting: each key must be one line.
+
+Test from **[PC]**, once per key. `IdentitiesOnly=yes` makes `ssh` use only the key you
+name; without it, a broken deploy key goes unnoticed because `ssh` falls back to your own:
 
 ```powershell
-ssh deploy@203.0.113.10 "docker ps"
+ssh -o IdentitiesOnly=yes -i $HOME\.ssh\id_ed25519 deploy@203.0.113.10 "docker ps"
+ssh -o IdentitiesOnly=yes -i $HOME\.ssh\hss_deploy_key deploy@203.0.113.10 "docker ps"
 ```
 
-It must print an empty table header (`CONTAINER ID   IMAGE ...`), not "permission denied".
+Both must print an empty table header (`CONTAINER ID   IMAGE ...`) without asking for a
+password; the second must not ask for a passphrase either. "Permission denied
+(publickey)" means that key's `.pub` line is missing from `authorized_keys`.
 
-To work as `deploy` while logged in as `hss_admin`: `sudo -iu deploy`, then `cd /opt/hss-portal`.
+**Working as `deploy`.** Home folders on Ubuntu 24.04 are private, so as `hss_admin`
+`cd /home/deploy` fails with "Permission denied", and `/opt/hss-portal` is closed to
+other users too. That is intended: either use `sudo` with the full path
+(`sudo nano /opt/hss-portal/.env`), or switch to the account with `sudo -iu deploy`
+(prompt `deploy@...`), then `cd /opt/hss-portal`; `exit` returns to `hss_admin`.
+
+> `/opt/hss-portal` starts with a `/`. `~/opt/hss-portal` (the prompt shows
+> `~/opt/...`) is a different folder inside your home; the portal never reads it.
 
 ## 9. Swap (only for servers with less than 4 GB RAM)
 
@@ -377,8 +417,10 @@ Continue in [operations.md](operations.md):
 
    then **[VPS]** as `deploy`: `chmod 600 /opt/hss-portal/.env`,
    `nano /opt/hss-portal/.env`, and fill in the values from the table. Create each random
-   secret with `openssl rand -hex 32` and paste it in.
+   secret with `openssl rand -hex 32` and paste it in. `.env.example` holds the
+   **development** values: `SITE_ADDRESS=:80` in particular must become your host name,
+   or the portal runs without HTTPS and shows an unstyled page (operations.md section 12).
 
-3. **Section 2:** GitHub environment, secrets and variables.
+3. **Section 2:** GitHub secrets and variables.
 4. **Section 3:** the first deployment.
 5. **Section 7:** the scheduled jobs (backup and retention).
