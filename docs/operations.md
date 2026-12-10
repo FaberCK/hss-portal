@@ -2,7 +2,7 @@
 
 How the portal runs in production: VPS setup from scratch, deployment, rollback,
 migrations, backups, scheduled jobs, secret rotation, the first Super Admin,
-database access and troubleshooting
+database access, troubleshooting and a LAN server
 (plan.md Phase 7). Every command below runs on the VPS in the deployment directory
 (`/opt/hss-portal` in the examples) unless marked otherwise.
 
@@ -432,3 +432,75 @@ passes even when the internet cannot reach the portal. From your machine:
 | Caddy log: `rateLimited`, `too many failed authorizations`                                           | Let's Encrypt blocks a name after repeated failures for about an hour; fix the cause and wait, Caddy retries by itself.                                                                                                                                                                                       |
 | API log: `password authentication failed`                                                            | `POSTGRES_PASSWORD` and the password in `DATABASE_URL` differ from the database's (section 8).                                                                                                                                                                                                                |
 | Workflow: `Permission denied (publickey)` / `Host key verification failed`                           | `VPS_SSH_KEY` or its `.pub` line in `/home/deploy/.ssh/authorized_keys`; or `VPS_KNOWN_HOSTS` was scanned for another name than `VPS_HOST` (section 2).                                                                                                                                                       |
+
+## 13. LAN server (no public address)
+
+The portal can also run on a server inside the company network, opened by its LAN IP
+(`https://192.168.1.50` in the examples) or an internal host name. Differences from an
+internet VPS:
+
+- **HTTPS is still required.** Production cookies are `Secure` and the page CSP upgrades
+  every asset to HTTPS, so plain `http://<ip>` cannot sign in and shows an unstyled page.
+  Let's Encrypt cannot certify a LAN address; Caddy issues the certificate from its own
+  internal certificate authority instead (automatic for IP addresses and `localhost`),
+  and the client PCs trust that authority's root certificate.
+- **No GitHub deployment.** GitHub's runners cannot reach a machine inside the LAN:
+  deploy by hand from a PC in the same network. The server still pulls the images from
+  GHCR, so it needs outbound internet access and the registry login.
+
+The internal CA was verified with `SITE_ADDRESS=localhost` (Phase 7 stand-in); a LAN IP
+uses the same mechanism.
+
+**Setup:**
+
+1. Server: [vps-setup.md](vps-setup.md) without section 1 (DNS). Give the server a fixed
+   address (a DHCP reservation in the router): the certificate and every e-mail link
+   contain it. Optionally allow web traffic from the LAN only:
+   `sudo ufw allow from 192.168.1.0/24 to any port 80,443 proto tcp` (instead of the
+   80/443 rules for anywhere).
+2. Registry login and `.env` as in section 1, steps 4–5, with:
+
+   ```
+   SITE_ADDRESS=192.168.1.50
+   APP_URL=https://192.168.1.50
+   ```
+
+   (`ACME_EMAIL` is unused.) With an internal DNS (Active Directory, the router), prefer a
+   name such as `portal.company.lan` in both: users get a readable address, and the
+   server can change its IP without new certificates.
+
+3. Deploy from a PC in the LAN, in the repository checkout. On Windows use **Git Bash**:
+   Windows PowerShell 5.1 corrupts binary data piped between native programs.
+
+   ```sh
+   tar czf - docker-compose.yml docker-compose.prod.yml docker/caddy/Caddyfile scripts \
+     | ssh deploy@192.168.1.50 'tar xzf - -C /opt/hss-portal && chmod +x /opt/hss-portal/scripts/*.sh'
+   ssh deploy@192.168.1.50 'cd /opt/hss-portal && SMOKE_CURL_OPTS=-k scripts/deploy.sh v1.2.0'
+   ```
+
+   The tag must already be published to GHCR (a tag push runs the publish job; its deploy
+   job targets the internet VPS, if one is configured). `SMOKE_CURL_OPTS=-k` lets the
+   smoke test accept the internal certificate; use it for `scripts/smoke.sh` and
+   `scripts/rollback.sh` too.
+
+4. Export the root certificate (as `deploy`, in `/opt/hss-portal`):
+
+   ```sh
+   scripts/compose.sh exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > caddy-root.crt
+   ```
+
+   Copy it to each client (`scp deploy@192.168.1.50:/opt/hss-portal/caddy-root.crt .`)
+   and install it on Windows in PowerShell **as Administrator**:
+
+   ```powershell
+   Import-Certificate -FilePath .\caddy-root.crt -CertStoreLocation Cert:\LocalMachine\Root
+   ```
+
+   Then restart the browser. Firefox keeps its own list: set
+   `security.enterprise_roots.enabled` to `true` in `about:config`. For many PCs,
+   distribute the certificate with a Group Policy.
+
+**Keep Caddy's data volume.** It holds the internal CA. The root certificate is valid for
+years and Caddy renews the server certificate by itself, but if the volume is deleted
+Caddy creates a new root and every client must install it again. Back up
+`caddy-root.crt`; it is public (it contains no private key) and can be handed out freely.
