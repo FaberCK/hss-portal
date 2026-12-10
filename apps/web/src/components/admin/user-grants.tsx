@@ -121,7 +121,11 @@ export function UserGrants({ user, editable }: { user: User; editable: boolean }
               <Th>{t('users.grants.role')}</Th>
               <Th>{t('users.grants.scope')}</Th>
               <Th>{t('users.grants.expires')}</Th>
-              {editable ? <Th className="sr-only">{t('common.actions.remove')}</Th> : null}
+              {editable ? (
+                <Th>
+                  <span className="sr-only">{t('common.actions.remove')}</span>
+                </Th>
+              ) : null}
             </tr>
           </thead>
           <tbody>

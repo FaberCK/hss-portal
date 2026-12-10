@@ -169,7 +169,11 @@ function MembershipsEditor({
               <Th>{t('users.memberships.department')}</Th>
               <Th>{t('users.memberships.primary')}</Th>
               <Th>{t('users.memberships.position')}</Th>
-              {editable ? <Th className="sr-only">{t('common.actions.remove')}</Th> : null}
+              {editable ? (
+                <Th>
+                  <span className="sr-only">{t('common.actions.remove')}</span>
+                </Th>
+              ) : null}
             </tr>
           </thead>
           <tbody>

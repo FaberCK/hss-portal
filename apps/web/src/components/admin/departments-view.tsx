@@ -131,7 +131,11 @@ export function DepartmentsView() {
               <Th>{t('units.fields.name')}</Th>
               <Th>{t('units.fields.code')}</Th>
               <Th>{t('departments.properties')}</Th>
-              {manage ? <Th className="sr-only">{t('common.actions.edit')}</Th> : null}
+              {manage ? (
+                <Th>
+                  <span className="sr-only">{t('common.actions.edit')}</span>
+                </Th>
+              ) : null}
             </tr>
           </thead>
           <tbody>

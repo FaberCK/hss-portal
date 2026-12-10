@@ -263,11 +263,11 @@ Meaning of `user_subsystem_grants`: "User X has role R in subsystem Y **within s
 - [x] Account lockout after N failed attempts (e.g. 5 / 15 min), rate limiting per IP and per account (Redis).
 - [x] No account enumeration (identical response for password reset regardless of whether the e-mail exists; constant response time where possible).
 - [x] CSRF protection: `SameSite=Lax` + required custom header (e.g. `X-Requested-With`) or double-submit token for mutating methods.
-- [ ] Security headers (Helmet / Caddy): CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`.
+- [x] Security headers (Helmet / Caddy): CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`. (Phase 7: Caddy + per-request CSP nonce.)
 - [x] Input validation everywhere (DTO/Zod), no raw SQL built by concatenation.
 - [x] Secrets only from env / Docker secrets; `.env` in `.gitignore`.
 - [x] Audit: logins (successful/failed), role/grant/structure changes, password resets. (Grants are audited since Phase 4.)
-- [ ] Future hooks: MFA (TOTP) – field and `SecondFactorProvider` interface; OIDC/SSO – `AuthProvider` interface.
+- [ ] Future hooks: MFA (TOTP) – field and `SecondFactorProvider` interface; OIDC/SSO – `AuthProvider` interface. **Deferred by decision (2026-12-02, Phase 2):** not built as empty interfaces; the seam is that a sign-in (password check and session creation) happens only in `AuthService.login`, where a second factor or an external identity provider plugs in (docs/ideas.md, "MFA and SSO").
 - [x] Seed the first `SUPER_ADMIN` from `SEED_SUPERADMIN_EMAIL` / `SEED_SUPERADMIN_PASSWORD` (with `must_change_password=true`). The seed is idempotent.
 
 ---
@@ -295,7 +295,7 @@ The final portal **must be multilanguage**. This is a foundational requirement: 
 - [x] ESLint rule forbidding literal user-facing strings in JSX (allow-list for technical strings).
 - [x] Type-safe keys (generated TypeScript types from the `en` catalog) so a typo in a key fails the typecheck.
 - [x] Playwright e2e: switch language on the login page, log in, verify the persisted preference after re-login, and check that a localized e-mail is sent in the user's language (via Mailpit API).
-- [ ] Documentation `docs/i18n.md` (in English): how to add a language, how to add keys, naming conventions, how subsystems add namespaces, translation workflow (e.g. export/import for translators).
+- [x] Documentation `docs/i18n.md` (in English): how to add a language, how to add keys, naming conventions, how subsystems add namespaces, translation workflow (e.g. export/import for translators).
 
 ---
 
@@ -342,8 +342,8 @@ Common: pagination (cursor/offset), sorting, search, consistent error format (`{
 
 **UX / technical requirements**
 - [x] i18n from day one (section 9); no hard-coded strings.
-- [ ] Responsive (desktop-first, usable on tablet).
-- [ ] Accessibility (WCAG AA – use Radix/shadcn, labels, focus, contrast); `lang` and `dir` attributes on `<html>` follow the active locale.
+- [x] Responsive (desktop-first, usable on tablet). (Phase 8: `e2e/responsive.spec.ts`.)
+- [x] Accessibility (WCAG AA – use Radix/shadcn, labels, focus, contrast); `lang` and `dir` attributes on `<html>` follow the active locale. (Phase 8: automated axe scan `e2e/accessibility.spec.ts`; keyboard and screen-reader wording are not machine-checked.)
 - [x] Consistent states: loading (skeleton), empty, error, no permission (403).
 - [x] Next.js middleware redirects unauthenticated users to `/login` (with `returnTo`); real authorization is still on the API.
 - [x] Confirmations for destructive operations; soft-delete instead of hard delete.
@@ -448,6 +448,14 @@ Requested by the project owner after Phase 6; details decided in section 15, Q12
 - [x] Basic login load test (e.g. k6) and DB index review.
 - **Acceptance:** deployment from scratch on a clean VPS following the docs; smoke tests green; rollback verified.
   - Verified 2026-12-05 on a stand-in VPS (bundle-only directory, images pulled from a registry, TLS via Caddy, smoke tests, backup with S3 upload, restore, rollback to a release that does not know the newest migration). The run on the real VPS is done by the project owner following docs/operations.md (section 15 Q10).
+
+### Phase 8 – Polish before the first subsystem
+Requested by the project owner on 2026-12-10, after the first production deployment.
+- [ ] **Branding** (section 15 Q8): portal name, logo, favicon, theme colors, e-mail sender name and texts in `en` and `pl` – waits for the owner's input.
+- [x] **Accessibility check** (section 11): an automated axe scan (WCAG 2.1 A/AA rules) of every page in Playwright, signed out and signed in, in `en` and `pl`; fix the findings.
+- [x] **Tablet check** (section 11): the key Playwright scenarios at a tablet viewport (768×1024, portrait); fix layouts that overflow or hide controls.
+- [x] **Plan bookkeeping:** tick the items finished in earlier phases (security headers, `docs/i18n.md`) and record the outcome of the MFA/SSO hook item.
+- **Acceptance:** no axe violations on any page in either locale; the tablet run is green; the new branding shows on every screen and in every e-mail in both locales.
 
 ---
 
@@ -601,3 +609,4 @@ _(Claude Code fills this in as it goes: date – decision – rationale.)_
 - 2026-12-05 – **Backups**: `pg_dump -Fc` in the postgres container, verified with `pg_restore --list` before it counts, 14 days local, upload via the `amazon/aws-cli` image with the dump on stdin and credentials passed by name in the environment (never in a command line). Restore runs in one transaction and flushes Redis (cached scopes and grants belong to the old data).
 - 2026-12-05 – **Token retention job** (`node dist/cli/purge-expired.js`, cron): sessions are deleted per family and only when the whole family ended before the cutoff, because rotated rows of a live family are what refresh-token reuse detection matches; each run writes one `system.tokens_purged` audit entry (entity type `SYSTEM`, visible to Super Admins only).
 - 2026-12-05 – **Load test and indexes**: k6 sign-in baseline ~33 sign-ins/s on 4 CPUs, limited by Argon2id in the API (docs/load-testing.md). Index review: no new indexes – composite audit indexes were measured on 300k rows and brought no gain; unindexed FKs are "who did it" columns and `subsystem_id`, never filtered by.
+- 2026-12-10 – **Phase 8 (polish) started at the owner's request, before the first subsystem.** Accessibility and tablet checks are Playwright specs that run with `make test-ui`: `accessibility.spec.ts` scans every page with axe-core (`@axe-core/playwright`, WCAG 2.0/2.1 A + AA tags) signed out and signed in as a Super Admin, in `en`/`pl` and light/dark; `responsive.spec.ts` opens every page at 768×1024 and fails on horizontal page scrolling (screenshots attached to the report). Findings fixed: the account menu's accessible name did not contain its visible text (WCAG 2.5.3; now screen-reader text + name instead of `aria-label`), white text on the dark-theme danger button was below 4.5:1 (new `--destructive-solid` token, the same red in both themes), and action-column header cells were `sr-only` on the `<th>` itself, which took them out of the row (now the text inside is hidden). The scans cover each page's resting state only; open dialogs and menus, keyboard order and screen-reader wording still need a manual review. MFA/SSO hook item: kept as deferred (Phase 2 decision), recorded at its checkbox.

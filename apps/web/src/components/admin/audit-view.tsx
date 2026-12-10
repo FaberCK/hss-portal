@@ -283,7 +283,9 @@ function AuditTable({ entries, busy, onActor, onEntity }: AuditTableProps) {
           <Th>{t('audit.columns.actor')}</Th>
           <Th>{t('audit.columns.action')}</Th>
           <Th>{t('audit.columns.entity')}</Th>
-          <Th className="sr-only">{t('common.actions.showDetails')}</Th>
+          <Th>
+            <span className="sr-only">{t('common.actions.showDetails')}</span>
+          </Th>
         </tr>
       </thead>
       <tbody>

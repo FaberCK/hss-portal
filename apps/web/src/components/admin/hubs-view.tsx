@@ -104,7 +104,11 @@ export function HubsView() {
               <Th>{t('units.fields.name')}</Th>
               <Th>{t('units.fields.code')}</Th>
               <Th>{t('hubs.properties')}</Th>
-              {manage ? <Th className="sr-only">{t('common.actions.edit')}</Th> : null}
+              {manage ? (
+                <Th>
+                  <span className="sr-only">{t('common.actions.edit')}</span>
+                </Th>
+              ) : null}
             </tr>
           </thead>
           <tbody>

@@ -27,6 +27,8 @@ plan.md, add to its Decision log, commit (Conventional Commits), report.
   docs/operations.md, k6 load test + index review) – done; verified on a stand-in VPS, the
   owner runs the real VPS acceptance following docs/operations.md.
 - Module 0 is complete. New work = new plan items (subsystems) or docs/ideas.md.
+- Phase 8 (polish, 2026-12-10): axe accessibility + tablet Playwright specs and their fixes –
+  done; **branding (§15 Q8) waits for the owner's name/logo/colors**.
 - plan.md §15 answered (2026-12-02): HUB = property group; one org in UI; ADMIN cannot create
   structure or grant ADMIN; department membership optional; SUPER_ADMIN sees subsystem data
   only via grants; invitation-only accounts; no MFA/SSO in Module 0; `en` default + `pl`.
@@ -256,6 +258,11 @@ form.handleSubmit(...)(e)}`. States: `PageSkeleton`, `StateMessage`, `LoadError`
   Refresh to all tabs and break parallel tests. Units created by tests use `testCode()`
   (`E2E...`) and are soft-deleted in teardown; accounts get `testEid()` (EIDs of deleted
   accounts stay taken). `t()` in e2e fills `{name}` only, not ICU plurals.
+  `accessibility.spec.ts` (axe, WCAG A/AA, every page × en/pl × light/dark) and
+  `responsive.spec.ts` (768×1024, no horizontal scroll) cover every page: add new pages
+  to their lists. The whole suite shares the per-IP login limit (20 per 15 min; `make test-ui`
+  clears it first): new tests should reuse one session instead of signing in per case.
+  After `pnpm add` in the web app, restart the `web` dev service (500s otherwise).
 - Admin panel (Phase 6): `src/lib/admin/` (`adminKeys` – every mutation invalidates
   `adminKeys.all` + `sessionKeys.access`; `useAdminPermissions()` for visibility only;
   `indexTree`/`unitLabel`/`catalogDepartments`; `unit-api.ts`). PATCH sends dirty fields only; memberships,

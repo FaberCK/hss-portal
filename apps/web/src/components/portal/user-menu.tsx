@@ -31,8 +31,11 @@ export function UserMenu({ me }: { me: Me }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="gap-2" aria-label={t('userMenu.open')}>
-          <UserRound />
+        {/* The accessible name is "<menu label> <name>": it must contain the visible text
+            (WCAG 2.5.3), so the label is screen-reader text, not an aria-label. */}
+        <Button variant="ghost" className="gap-2">
+          <UserRound aria-hidden />
+          <span className="sr-only">{t('userMenu.open')}</span>
           <span className="hidden sm:inline">
             {me.firstName} {me.lastName}
           </span>

@@ -17,6 +17,9 @@
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
   --destructive: oklch(0.577 0.245 27.325);
+  /* Fill of solid danger buttons (white text): the same red in both themes, because the
+     lighter dark-theme --destructive is too light behind white text (WCAG AA 4.5:1). */
+  --destructive-solid: oklch(0.577 0.245 27.325);
 }
 
 .dark {
@@ -30,6 +33,7 @@
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
   --destructive: oklch(0.704 0.191 22.216);
+  --destructive-solid: oklch(0.577 0.245 27.325);
 }
 
 @theme inline {
@@ -46,6 +50,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
+  --color-destructive-solid: var(--destructive-solid);
 }
 
 @layer base {
