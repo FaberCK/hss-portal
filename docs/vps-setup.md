@@ -5,6 +5,9 @@ secure log-in, firewall, Docker Engine with the Compose plugin, and the `deploy`
 It covers the same ground as [operations.md](operations.md) section 1, steps 1–3, in more
 detail. When you finish, continue with operations.md section 1, step 4.
 
+A server inside the company network (opened by its LAN address, no public access) has
+its own complete guide: [local-vps-setup.md](local-vps-setup.md).
+
 Plan for about an hour. Copy every command exactly. Lines starting with `#` inside a code
 block are comments; you don't need to type them.
 

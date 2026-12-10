@@ -437,7 +437,7 @@ passes even when the internet cannot reach the portal. From your machine:
 
 The portal can also run on a server inside the company network, opened by its LAN IP
 (`https://192.168.1.50` in the examples) or an internal host name. Differences from an
-internet VPS:
+internet VPS (the complete step-by-step guide is [local-vps-setup.md](local-vps-setup.md)):
 
 - **HTTPS is still required.** Production cookies are `Secure` and the page CSP upgrades
   every asset to HTTPS, so plain `http://<ip>` cannot sign in and shows an unstyled page.

@@ -95,7 +95,7 @@ docker-compose*.yml  base + dev override + prod override (log rotation, migrate 
 scripts/             VPS operations (POSIX sh, run on the host): compose.sh wrapper, deploy/rollback/smoke,
                      backup/restore. .github/workflows: ci.yml (also reusable), deploy.yml (tag -> GHCR -> SSH).
 load/                k6 scripts. docs/: operations.md, vps-setup.md (Ubuntu 24.04 + Docker, beginners),
-                     load-testing.md, i18n.md, ideas.md.
+                     local-vps-setup.md (LAN server, Caddy internal CA), load-testing.md, i18n.md, ideas.md.
 ```
 
 ## Conventions (mandatory)
