@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useEffect } from 'react';
+import { BrandMark } from '@/components/brand-mark';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { LoadError, PageSkeleton } from '@/components/portal/states';
 import { UserMenu } from '@/components/portal/user-menu';
@@ -55,10 +56,13 @@ export function PortalShell({ locales, children }: { locales: Locale[]; children
       >
         {t('skipToContent')}
       </a>
-      <header className="border-b border-border">
+      {/* The top bar is dark in both themes (the `dark` class switches the design tokens for
+          this region only), so the navy and amber brand colours frame every page. */}
+      <header className="dark border-b border-border bg-background text-foreground">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-3">
           <div className="flex items-center gap-6">
-            <Link href="/" className="text-lg font-semibold">
+            <Link href="/" className="flex items-center gap-2 text-lg font-semibold">
+              <BrandMark />
               {common('appName')}
             </Link>
             {!mustChange ? (
@@ -66,7 +70,7 @@ export function PortalShell({ locales, children }: { locales: Locale[]; children
                 <Link
                   href="/"
                   aria-current={pathname === '/' ? 'page' : undefined}
-                  className="text-sm text-muted-foreground hover:text-foreground aria-[current=page]:text-foreground"
+                  className="text-sm text-muted-foreground hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:underline aria-[current=page]:decoration-brand aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
                 >
                   {t('dashboard')}
                 </Link>
@@ -76,7 +80,7 @@ export function PortalShell({ locales, children }: { locales: Locale[]; children
                   <Link
                     href="/admin/structure"
                     aria-current={pathname.startsWith('/admin') ? 'page' : undefined}
-                    className="text-sm text-muted-foreground hover:text-foreground aria-[current=page]:text-foreground"
+                    className="text-sm text-muted-foreground hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:underline aria-[current=page]:decoration-brand aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
                   >
                     {t('admin')}
                   </Link>

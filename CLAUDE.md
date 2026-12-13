@@ -27,13 +27,14 @@ plan.md, add to its Decision log, commit (Conventional Commits), report.
   docs/operations.md, k6 load test + index review) – done; verified on a stand-in VPS, the
   owner runs the real VPS acceptance following docs/operations.md.
 - Module 0 is complete. New work = new plan items (subsystems) or docs/ideas.md.
-- Phase 8 (polish, 2026-12-10): axe accessibility + tablet Playwright specs and their fixes –
-  done; **branding (§15 Q8) waits for the owner's name/logo/colors**.
+- Phase 8 (polish, 2026-12-10/11): axe accessibility + tablet Playwright specs and their fixes;
+  branding (§15 Q8): the portal is **VaultDesk** (logo `src/app/icon.svg` + `components/brand-mark.tsx`,
+  palette in `globals.css`) – done.
 - plan.md §15 answered (2026-12-02): HUB = property group; one org in UI; ADMIN cannot create
   structure or grant ADMIN; department membership optional; SUPER_ADMIN sees subsystem data
   only via grants; invitation-only accounts; no MFA/SSO in Module 0; `en` default + `pl`.
   2026-12-05: Q9 retention = purge expired tokens after 30 days, audit kept forever; Q10 =
-  owner deploys on their VPS (GitHub Actions + GHCR, backups to S3). Q8 branding still open.
+  owner deploys on their VPS (GitHub Actions + GHCR, backups to S3). 2026-12-11: Q8 branding = VaultDesk.
 
 ## Commands (everything runs in containers; host needs Docker + make)
 
@@ -263,6 +264,9 @@ form.handleSubmit(...)(e)}`. States: `PageSkeleton`, `StateMessage`, `LoadError`
   to their lists. The whole suite shares the per-IP login limit (20 per 15 min; `make test-ui`
   clears it first): new tests should reuse one session instead of signing in per case.
   After `pnpm add` in the web app, restart the `web` dev service (500s otherwise).
+- Colors: only theme tokens (`bg-card`, `text-success-text`, `text-warning-text`, `text-brand` ...),
+  never Tailwind palette classes; `--brand` amber is for marks and focus, not text (contrast).
+  The portal top bar has the `dark` class (navy in both themes).
 - Admin panel (Phase 6): `src/lib/admin/` (`adminKeys` – every mutation invalidates
   `adminKeys.all` + `sessionKeys.access`; `useAdminPermissions()` for visibility only;
   `indexTree`/`unitLabel`/`catalogDepartments`; `unit-api.ts`). PATCH sends dirty fields only; memberships,

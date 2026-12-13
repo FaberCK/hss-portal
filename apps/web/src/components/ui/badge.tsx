@@ -15,8 +15,8 @@ export function Badge({ className, tone = 'default', ...props }: BadgeProps) {
         'inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap',
         tone === 'default' && 'border-border',
         tone === 'muted' && 'border-border text-muted-foreground',
-        tone === 'success' && 'border-emerald-600/40 text-emerald-700 dark:text-emerald-400',
-        tone === 'warning' && 'border-amber-600/50 text-amber-700 dark:text-amber-400',
+        tone === 'success' && 'border-success/50 text-success-text',
+        tone === 'warning' && 'border-warning/60 text-warning-text',
         tone === 'danger' && 'border-destructive/50 text-destructive',
         className,
       )}

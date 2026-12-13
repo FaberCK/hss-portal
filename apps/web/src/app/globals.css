@@ -1,39 +1,59 @@
 @import 'tailwindcss';
 
-/* shadcn/ui design tokens (neutral base). Components reference these via Tailwind classes
-   such as `bg-background` or `text-muted-foreground`, so theming only changes variables. */
+/* Design tokens (shadcn/ui naming). Components reference these via Tailwind classes such as
+   `bg-background` or `text-muted-foreground`, so theming only changes variables.
+
+   VaultDesk brand palette (plan.md section 15 Q8): Primary Navy #0F172A, Accent Amber
+   #D97706, Success Emerald #059669, Alert Crimson #DC2626, Slate Base #F8FAFC, Border
+   #E2E8F0, Card #FFFFFF. Text colours are sometimes one shade darker (light theme) or
+   lighter (dark theme) than the brand colour, because the brand amber and emerald are
+   below the WCAG AA 4.5:1 contrast for small text on white. */
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  /* Fill of solid danger buttons (white text): the same red in both themes, because the
-     lighter dark-theme --destructive is too light behind white text (WCAG AA 4.5:1). */
-  --destructive-solid: oklch(0.577 0.245 27.325);
+  --background: #f8fafc;
+  --card: #ffffff;
+  --foreground: #0f172a;
+  --primary: #0f172a;
+  --primary-foreground: #ffffff;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #d97706;
+  /* Logo and accents (focus ring, active navigation); never used for text. */
+  --brand: #d97706;
+  --destructive: #dc2626;
+  /* Fill of solid danger buttons (white text): the same red in both themes, because a
+     lighter dark-theme red is too light behind white text (WCAG AA 4.5:1). */
+  --destructive-solid: #dc2626;
+  --success: #059669;
+  --success-text: #047857;
+  --warning: #d97706;
+  --warning-text: #b45309;
 }
 
+/* Also used on single regions (the portal top bar) to render them dark in both themes. */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-solid: oklch(0.577 0.245 27.325);
+  --background: #0f172a;
+  --card: #1e293b;
+  --foreground: #f8fafc;
+  --primary: #d97706;
+  --primary-foreground: #0f172a;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --border: #334155;
+  --input: #475569;
+  --ring: #d97706;
+  --brand: #d97706;
+  --destructive: #f87171;
+  --destructive-solid: #dc2626;
+  --success: #059669;
+  --success-text: #34d399;
+  --warning: #d97706;
+  --warning-text: #fbbf24;
 }
 
 @theme inline {
@@ -41,6 +61,7 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --color-background: var(--background);
+  --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
@@ -49,8 +70,13 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-brand: var(--brand);
   --color-destructive: var(--destructive);
   --color-destructive-solid: var(--destructive-solid);
+  --color-success: var(--success);
+  --color-success-text: var(--success-text);
+  --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
 }
 
 @layer base {

@@ -15,7 +15,7 @@ export function Alert({ className, tone = 'info', ...props }: AlertProps) {
       className={cn(
         'rounded-md border px-3 py-2 text-sm',
         tone === 'error' && 'border-destructive/50 text-destructive',
-        tone === 'success' && 'border-emerald-600/40 text-emerald-700 dark:text-emerald-400',
+        tone === 'success' && 'border-success/50 text-success-text',
         tone === 'info' && 'border-border text-muted-foreground',
         className,
       )}

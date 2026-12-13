@@ -1,6 +1,6 @@
 {
   "common": {
-    "portalName": "Portal",
+    "portalName": "VaultDesk",
     "greeting": "Hello {firstName},",
     "linkFallback": "If the button does not work, copy this address into your browser:",
     "signature": "The {portalName} team",

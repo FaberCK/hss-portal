@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
+import { BrandMark } from '@/components/brand-mark';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import { getI18nSettings } from '@/i18n/settings';
@@ -12,7 +13,10 @@ export default async function PublicLayout({ children }: { children: ReactNode }
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
-        <span className="text-lg font-semibold">{t('appName')}</span>
+        <span className="flex items-center gap-2 text-lg font-semibold">
+          <BrandMark />
+          {t('appName')}
+        </span>
         <div className="flex items-center gap-2">
           <LanguageSwitcher locales={enabledLocales} />
           <ThemeSwitcher />

@@ -335,7 +335,7 @@ In `nano`, change these lines (**Ctrl+O**, Enter saves; **Ctrl+X** exits):
 | `CADDY_HTTP_PORT`                                       | **delete the line** (the portal must use ports 80/443)                          |
 | `SMTP_HOST`, `SMTP_PORT`                                | your mail server, e.g. `smtp.company.pl` and `587`                              |
 | `SMTP_USER`, `SMTP_PASS`                                | the mail account (empty if the server accepts mail from the LAN without log-in) |
-| `SMTP_FROM`                                             | e.g. `"Portal <portal@company.pl>"`, an address the mail server may send as     |
+| `SMTP_FROM`                                             | e.g. `"VaultDesk <portal@company.pl>"`, an address the mail server may send as  |
 | `SEED_SUPERADMIN_EMAIL`                                 | the first administrator's real e-mail                                           |
 | `SEED_SUPERADMIN_PASSWORD`                              | a one-time password, 16+ characters (changed at the first sign-in)              |
 | `SEED_SUPERADMIN_EID`                                   | the first administrator's login name (5–10 letters/digits), e.g. `ADMIN01`      |

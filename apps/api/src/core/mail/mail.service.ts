@@ -118,20 +118,24 @@ export class MailService {
     const actionHtml =
       action && request.actionUrl
         ? `<p style="margin:24px 0"><a href="${escapeHtml(request.actionUrl)}" ` +
-          `style="background:#111827;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;display:inline-block">` +
+          `style="background:#0f172a;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;display:inline-block">` +
           `${escapeHtml(action)}</a></p>` +
-          `<p style="margin:0 0 16px;font-size:13px;color:#4b5563">${escapeHtml(fallback)}<br>` +
+          `<p style="margin:0 0 16px;font-size:13px;color:#475569">${escapeHtml(fallback)}<br>` +
           `<span style="word-break:break-all">${escapeHtml(request.actionUrl)}</span></p>`
         : '';
     const html =
       `<!doctype html><html lang="${locale}"><body style="font-family:Arial,Helvetica,sans-serif;` +
-      `color:#111827;line-height:1.5;max-width:560px;margin:0 auto;padding:24px">` +
+      `color:#0f172a;line-height:1.5;max-width:560px;margin:0 auto;padding:24px">` +
+      // Brand header: the portal name in navy over an amber rule (VaultDesk palette). Text,
+      // not an image: many mail clients block images and do not render SVG.
+      `<p style="margin:0 0 24px;padding:0 0 12px;border-bottom:3px solid #d97706;` +
+      `font-size:20px;font-weight:bold;color:#0f172a">${escapeHtml(portalName)}</p>` +
       paragraph(greeting) +
       body.map(paragraph).join('') +
       actionHtml +
       notes.map(paragraph).join('') +
       paragraph(signature) +
-      `<p style="margin:24px 0 0;font-size:12px;color:#6b7280">${escapeHtml(automated)}</p>` +
+      `<p style="margin:24px 0 0;font-size:12px;color:#64748b">${escapeHtml(automated)}</p>` +
       `</body></html>`;
 
     return { to: request.to, subject, text, html, locale, template };
